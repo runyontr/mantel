@@ -467,3 +467,95 @@
   font-size: var(--font-xs);
   color: var(--accent);
 }
+
+/* ------------------------------ School day ------------------------------- */
+
+.schoolday {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.schoolday--editing {
+  gap: 8px;
+}
+
+.schoolday__head {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+
+.schoolday__day {
+  font-size: calc(1.6rem * var(--scale));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.schoolday__date {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.schoolday__kids {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.schoolday__kid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.schoolday__special {
+  font-size: calc(1.15rem * var(--scale));
+  font-weight: 600;
+}
+
+.schoolday__lesson {
+  font-weight: 600;
+}
+
+.schoolday__time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.schoolday__everyone {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.schoolday__label {
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+.schoolday__reminders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.schoolday__kidpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.schoolday__kidpick .chip[data-off='true'] {
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}

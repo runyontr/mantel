@@ -117,6 +117,20 @@ function PeopleTab() {
               />
             ))}
           </div>
+          {/* The shared family calendar's owner. An invitation that is also on one of
+              their calendars is drawn once, as the family's, not once per person. */}
+          <button
+            className="syncstate"
+            data-on={!!u.is_household}
+            title={
+              u.is_household
+                ? "Household: events on this member's calendars are shown once, as the family's."
+                : 'Tap if this member stands for the whole family (e.g. a shared Family calendar).'
+            }
+            onClick={() => updateUser.mutate({ id: u.id, is_household: !u.is_household })}
+          >
+            {u.is_household ? 'Household' : 'Person'}
+          </button>
           <button className="btn btn--danger" onClick={() => deleteUser.mutate(u.id)}>
             Remove
           </button>
@@ -276,6 +290,20 @@ function CalendarsTab() {
                 </option>
               ))}
             </select>
+            {/* For calendars that are data for a widget (School Day, Reminders): they
+                still sync, but stay off the week and month grids. */}
+            <button
+              className="syncstate"
+              data-on={!c.hide_from_grid}
+              title={
+                c.hide_from_grid
+                  ? 'Only shown by widgets that use it, like School day. Tap to put it back on the calendar.'
+                  : 'Shown on the calendar. Tap to keep it off the grid and only show it in widgets.'
+              }
+              onClick={() => updateCal.mutate({ id: c.id, hide_from_grid: !c.hide_from_grid })}
+            >
+              {c.hide_from_grid ? 'Widgets only' : 'On calendar'}
+            </button>
             {/* Not a switch: syncing follows the claim. Assigning somebody a calendar
                 and wanting it to sync are the same wish, so this reports rather than
                 asks. Local calendars have nothing to sync with, so they say nothing. */}

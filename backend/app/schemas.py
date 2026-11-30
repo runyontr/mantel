@@ -25,6 +25,11 @@ class UserBase(BaseModel):
     )
     avatar_emoji: str | None = Field(default=None, max_length=16, examples=["🦊"])
     sort_order: int = Field(default=0, description="Lower numbers appear first.")
+    is_household: bool = Field(
+        default=False,
+        description="The member that stands for the whole family. An invitation that is on "
+        "one of their calendars is shown once, as theirs, instead of once per person.",
+    )
 
     @field_validator("color")
     @classmethod
@@ -41,6 +46,7 @@ class UserUpdate(BaseModel):
     color: str | None = None
     avatar_emoji: str | None = None
     sort_order: int | None = None
+    is_household: bool | None = None
 
     @field_validator("color")
     @classmethod
@@ -74,6 +80,11 @@ class CalendarUpdate(BaseModel):
         default=None, description="Set to a user id to claim this calendar; null to unclaim."
     )
     sync_enabled: bool | None = None
+    hide_from_grid: bool | None = Field(
+        default=None,
+        description="True keeps this calendar's events out of event lists unless they are "
+        "requested by calendar id, e.g. a calendar that only feeds a dashboard widget.",
+    )
 
     @field_validator("color_override")
     @classmethod
@@ -101,6 +112,7 @@ class CalendarOut(BaseModel):
     writable: bool
     last_synced_at: datetime | None
     sync_error: str | None
+    hide_from_grid: bool = False
 
 
 # ----------------------------- Events ----------------------------------------
@@ -158,6 +170,14 @@ class EventOut(BaseModel):
     calendar_name: str
     color: str = Field(description="Resolved display color, so clients need no extra lookups.")
     user_id: int | None = Field(description="Owner of the calendar this event lives on.")
+    user_ids: list[int] = Field(
+        default_factory=list,
+        description="Everyone this event belongs to. One invitation on several people's "
+        "calendars is returned once, listing each of them; empty for the household.",
+    )
+    colors: list[str] = Field(
+        default_factory=list, description="Each owner's color, in the order of `user_ids`."
+    )
     title: str
     description: str | None
     location: str | None

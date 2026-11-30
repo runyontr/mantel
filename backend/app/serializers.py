@@ -30,6 +30,7 @@ def calendar_out(cal: Calendar) -> CalendarOut:
         writable=cal.writable,
         last_synced_at=as_utc(cal.last_synced_at),
         sync_error=cal.sync_error,
+        hide_from_grid=bool(cal.hide_from_grid),
     )
 
 
@@ -41,6 +42,8 @@ def event_out(ev: Event) -> EventOut:
         calendar_name=cal.name,
         color=calendar_color(cal),
         user_id=cal.claimed_by_user_id,
+        user_ids=[cal.claimed_by_user_id] if cal.claimed_by_user_id is not None else [],
+        colors=[calendar_color(cal)],
         title=ev.title,
         description=ev.description,
         location=ev.location,

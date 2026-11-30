@@ -202,6 +202,7 @@ def materialise(event: Event, window_start: datetime, window_end: datetime) -> l
             timezone=event.timezone,
             recurrence_rule=event.recurrence_rule,
             recurring_event_id=event.recurring_event_id,
+            ical_uid=event.ical_uid,
             status=event.status,
             origin=event.origin,
             sync_state=event.sync_state,

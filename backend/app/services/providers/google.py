@@ -78,6 +78,7 @@ def _to_remote(item: dict) -> RemoteEvent:
         all_day=all_day,
         timezone=(item.get("start") or {}).get("timeZone"),
         recurring_event_id=item.get("recurringEventId"),
+        ical_uid=item.get("iCalUID"),
         updated=_parse_dt(item.get("updated")),
     )
 

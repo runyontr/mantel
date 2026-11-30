@@ -1,3 +1,4 @@
+import { eventBackground } from '../../components/eventColor'
 import { format, isToday } from 'date-fns'
 import { useEffect, useMemo, useRef } from 'react'
 import type { CalendarEvent } from '../../api/types'
@@ -177,7 +178,7 @@ export function DayColumn({
             height,
             left: `${left}%`,
             width: `${width}%`,
-            background: event.color,
+            background: eventBackground(event),
           }}
           onClick={() => onSelectEvent(event)}
         >
@@ -208,7 +209,7 @@ export function AllDayChips({
           <button
             key={e.id}
             className="chip"
-            style={{ background: e.color }}
+            style={{ background: eventBackground(e) }}
             onClick={() => onSelectEvent(e)}
           >
             {e.title}

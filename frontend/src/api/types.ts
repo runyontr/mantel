@@ -4,6 +4,8 @@ export interface User {
   color: string
   avatar_emoji: string | null
   sort_order: number
+  /** Stands for the whole family; invitations on their calendars are shown once, as theirs. */
+  is_household?: boolean
 }
 
 /** A connected Google or iCloud account. Credentials are never sent to the client. */
@@ -50,6 +52,8 @@ export interface CalendarInfo {
   writable: boolean
   last_synced_at: string | null
   sync_error: string | null
+  /** Kept off the week and month grids; only widgets that name it show its events. */
+  hide_from_grid: boolean
 }
 
 export interface CalendarEvent {
@@ -58,6 +62,10 @@ export interface CalendarEvent {
   calendar_name: string
   color: string
   user_id: number | null
+  /** Everyone the event belongs to; one invitation on two calendars arrives once. */
+  user_ids?: number[]
+  /** Each owner's colour, in the order of `user_ids`. */
+  colors?: string[]
   title: string
   description: string | null
   location: string | null

@@ -1,11 +1,13 @@
+import { eventBackground, eventOwners } from '../../components/eventColor'
 import { addDays, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import { useEntityMutation, useEvents, useUsers, useWeather } from '../../api/hooks'
+import { useCalendars, useEntityMutation, useEvents, useUsers, useWeather } from '../../api/hooks'
 import type { SharedList } from '../../api/types'
 import type { CalendarEvent } from '../../api/types'
 import { overlapsDay } from '../calendar/overlap'
+import { localDateKey, parseSchoolDay, splitReminder, tickedOn, toggleTick } from './schoolDay'
 
 export interface WidgetProps {
   config: Record<string, unknown>
@@ -60,7 +62,7 @@ function UpcomingEvents({ config, onOpenEvent, onNewEvent }: WidgetProps) {
       <ul className="agenda">
         {visible.map((e) => (
           <li key={e.id} className="agenda__row">
-            <span className="agenda__dot" style={{ background: e.color }} />
+            <span className="agenda__dot" style={{ background: eventBackground(e) }} />
             <button className="agenda__main" onClick={() => onOpenEvent(e)}>
               <span className="agenda__title">{e.title}</span>
               <span className="agenda__when">{whenLabel(e)}</span>
@@ -94,7 +96,7 @@ function TodayAgenda({ config, onOpenEvent, onNewEvent }: WidgetProps) {
       </div>
       <div className="people">
         {columns.map((u) => {
-          const mine = events.filter((e) => (u.id === -1 ? true : e.user_id === u.id))
+          const mine = events.filter((e) => (u.id === -1 ? true : eventOwners(e).includes(u.id)))
           return (
             <div key={u.id} className="people__col">
               <div className="people__name" style={{ borderColor: u.color }}>
@@ -105,7 +107,7 @@ function TodayAgenda({ config, onOpenEvent, onNewEvent }: WidgetProps) {
                 <button
                   key={e.id}
                   className="chip"
-                  style={{ background: e.color }}
+                  style={{ background: eventBackground(e) }}
                   onClick={() => onOpenEvent(e)}
                 >
                   {e.all_day ? '' : `${format(new Date(e.start_at), 'h:mm')} `}
@@ -452,6 +454,209 @@ function Countdown({ config, onConfigChange }: WidgetProps) {
   )
 }
 
+// ------------------------------- School day ----------------------------------
+
+/** Events from named calendars only. The grid hides these calendars, so a plain
+ *  useEvents() would come back without them. */
+function useCalendarEvents(calendarIds: number[], start: Date, end: Date) {
+  const ids = calendarIds.filter((n) => n > 0).join(',')
+  const s = start.toISOString()
+  const e = end.toISOString()
+  return useQuery({
+    queryKey: ['events', s, e, 'calendars', ids],
+    queryFn: () =>
+      api.get<CalendarEvent[]>(`/events?${new URLSearchParams({ start: s, end: e, calendar_ids: ids })}`),
+    enabled: ids.length > 0,
+    // The automation rewrites the School Day calendar a few times a day; a wall display
+    // left alone for a week should still notice a snow day.
+    refetchInterval: 5 * 60_000,
+  })
+}
+
+/** Re-renders at the next local midnight, so the box turns over to the new day on a
+ *  screen nobody touches. */
+function useToday(): Date {
+  const [today, setToday] = useState(startOfToday)
+  useEffect(() => {
+    const next = addDays(today, 1).getTime() - Date.now()
+    const timer = setTimeout(() => setToday(startOfToday()), Math.max(next, 1000) + 500)
+    return () => clearTimeout(timer)
+  }, [today])
+  return today
+}
+
+function SchoolDayWidget({ config, onConfigChange }: WidgetProps) {
+  const { data: users = [] } = useUsers()
+  const { data: calendars = [] } = useCalendars()
+  const schoolId = num(config, 'school_calendar_id', 0)
+  const remindersId = num(config, 'reminders_calendar_id', 0)
+  const kidIds = people(config)
+  const [editing, setEditing] = useState(!schoolId)
+
+  const today = useToday()
+  const todayKey = localDateKey(today)
+  const { data: schoolEvents = [] } = useCalendarEvents([schoolId], today, addDays(today, 21))
+  const { data: reminderEvents = [] } = useCalendarEvents([remindersId], today, addDays(today, 1))
+
+  const kids = users.filter((u) => kidIds.includes(u.id))
+
+  if (editing) {
+    const toggleKid = (id: number) =>
+      onConfigChange({
+        ...config,
+        user_ids: kidIds.includes(id) ? kidIds.filter((k) => k !== id) : [...kidIds, id],
+      })
+    const pick = (key: string, value: string) =>
+      onConfigChange({ ...config, [key]: value ? Number(value) : 0 })
+    return (
+      <div className="schoolday schoolday--editing">
+        <label className="field">
+          <span>School Day calendar</span>
+          <select value={schoolId || ''} onChange={(e) => pick('school_calendar_id', e.target.value)}>
+            <option value="">Choose…</option>
+            {calendars.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Reminders calendar</span>
+          <select
+            value={remindersId || ''}
+            onChange={(e) => pick('reminders_calendar_id', e.target.value)}
+          >
+            <option value="">None</option>
+            {calendars.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="field">
+          <span>Children (one column each)</span>
+          <div className="schoolday__kidpick">
+            {users.map((u) => (
+              <button
+                key={u.id}
+                className="chip"
+                data-off={!kidIds.includes(u.id)}
+                style={{ background: kidIds.includes(u.id) ? u.color : undefined }}
+                onClick={() => toggleKid(u.id)}
+              >
+                {u.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button className="btn btn--primary" onClick={() => setEditing(false)} disabled={!schoolId}>
+          Done
+        </button>
+      </div>
+    )
+  }
+
+  const todayEvent = schoolEvents.find((e) => overlapsDay(e, today) && parseSchoolDay(e))
+  const school = todayEvent ? parseSchoolDay(todayEvent) : null
+  const next = school
+    ? null
+    : schoolEvents
+        .filter((e) => utcDay(e) > todayKey && parseSchoolDay(e))
+        .sort((a, b) => a.start_at.localeCompare(b.start_at))[0]
+
+  const reminders = reminderEvents
+    .filter((e) => overlapsDay(e, today))
+    .map((e) => ({ id: e.id, ...splitReminder(e.title, kids.map((k) => k.name)) }))
+  const ticked = tickedOn(config.ticks, todayKey)
+  const tick = (id: number) =>
+    onConfigChange({ ...config, ticks: toggleTick(config.ticks, todayKey, id) })
+
+  const ReminderList = ({ items }: { items: typeof reminders }) =>
+    items.length === 0 ? null : (
+      <ul className="schoolday__reminders">
+        {items.map((r) => (
+          <li key={r.id} className="listitem" data-checked={ticked.includes(r.id)}>
+            <button
+              className="listitem__check"
+              aria-label={ticked.includes(r.id) ? `Untick ${r.text}` : `Tick off ${r.text}`}
+              onClick={() => tick(r.id)}
+            >
+              {ticked.includes(r.id) ? '✓' : ''}
+            </button>
+            <span className="listitem__text">{r.text}</span>
+          </li>
+        ))}
+      </ul>
+    )
+
+  const everyone = reminders.filter((r) => r.kid === null)
+
+  return (
+    <div className="schoolday">
+      <button className="widget__head schoolday__head" onClick={() => setEditing(true)}>
+        <h3>
+          {school ? <span className="schoolday__day">Day {school.day}</span> : 'No school'}
+          <span className="schoolday__date"> · {format(today, 'EEE MMM d')}</span>
+        </h3>
+      </button>
+
+      {!school && (
+        <p className="widget__empty">
+          {next
+            ? `Next: Day ${parseSchoolDay(next)?.day} on ${dayLabel(utcDay(next))} ${utcDay(next).slice(5).replace('-', '/')}`
+            : 'Nothing on the School Day calendar in the next three weeks.'}
+        </p>
+      )}
+
+      {kids.length > 0 && (
+        <div className="schoolday__kids">
+          {kids.map((k) => {
+            const info = school?.kids[k.name.toLowerCase()]
+            return (
+              <div key={k.id} className="schoolday__kid">
+                <div className="people__name" style={{ borderColor: k.color }}>
+                  {k.name}
+                </div>
+                {info?.special && <div className="schoolday__special">{info.special}</div>}
+                {info?.lessons.map((l) => (
+                  <div key={l.name + l.time} className="schoolday__lesson">
+                    {lessonIcon(l.name)} {l.name}
+                    {l.time && <span className="schoolday__time"> {l.time}</span>}
+                  </div>
+                ))}
+                <ReminderList items={reminders.filter((r) => r.kid === k.name)} />
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {everyone.length > 0 && (
+        <div className="schoolday__everyone">
+          <div className="schoolday__label">Everyone</div>
+          <ReminderList items={everyone} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function lessonIcon(name: string): string {
+  const n = name.toLowerCase()
+  if (/violin|viola|cello|bass|strings|orchestra/.test(n)) return '🎻'
+  if (/band|trumpet|flute|clarinet|sax|trombone/.test(n)) return '🎺'
+  if (/piano/.test(n)) return '🎹'
+  if (/chorus|choir/.test(n)) return '🎤'
+  return '•'
+}
+
+/** All-day events are UTC-midnight dates; their date is the first ten characters. */
+function utcDay(e: CalendarEvent): string {
+  return e.start_at.slice(0, 10)
+}
+
 // -------------------------------- registry -----------------------------------
 
 export const WIDGETS: Record<string, WidgetDef> = {
@@ -463,6 +668,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
   list: { component: ListWidget, label: 'Shared list' },
   countdown: { component: Countdown, label: 'Countdown' },
   note: { component: Note, label: 'Family note' },
+  school_day: { component: SchoolDayWidget, label: 'School day' },
 }
 
 /** Midnight today. Used as a query anchor so React Query keys stay stable. */

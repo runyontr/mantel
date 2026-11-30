@@ -38,6 +38,10 @@ class User(TimestampMixin, Base):
     color: Mapped[str] = mapped_column(String(9), nullable=False, default="#3b82f6")
     avatar_emoji: Mapped[str | None] = mapped_column(String(16))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # The "Family" member. An event on a calendar this person owns is the household's,
+    # so personal copies of the same invitation are folded into it. Nullable because
+    # schema_sync can only add columns existing rows may leave empty.
+    is_household: Mapped[bool | None] = mapped_column(Boolean, default=False)
 
     accounts: Mapped[list["LinkedAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -104,6 +108,11 @@ class Calendar(TimestampMixin, Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sync_error: Mapped[str | None] = mapped_column(Text)
     access_role: Mapped[str] = mapped_column(String(32), default="owner")
+    # Some calendars are data for a dashboard widget rather than things to draw: the
+    # school's Day rotation, the "wear orange" reminders. As all-day bars they bury the
+    # week view, so they can be kept off the grid and asked for by id instead. Nullable
+    # because schema_sync can only ADD a column that existing rows can leave empty.
+    hide_from_grid: Mapped[bool | None] = mapped_column(Boolean, default=False)
 
     account: Mapped[LinkedAccount | None] = relationship(back_populates="calendars")
     claimed_by: Mapped[User | None] = relationship()
@@ -157,6 +166,10 @@ class Event(TimestampMixin, Base):
 
     recurrence_rule: Mapped[str | None] = mapped_column(Text)
     recurring_event_id: Mapped[str | None] = mapped_column(String(1024))
+    # The iCalendar UID, which every attendee's copy of an invitation shares while each
+    # calendar gives it its own event id. It is what lets one dinner on two people's
+    # calendars be drawn once. Null for rows synced before this column existed.
+    ical_uid: Mapped[str | None] = mapped_column(String(1024))
     # Occurrences of `recurrence_rule` that must not be rendered, as comma-separated
     # naive-UTC ISO timestamps. Two things land here: a real EXDATE from a CalDAV
     # master, and a synthesized one for every RECURRENCE-ID override, which is stored

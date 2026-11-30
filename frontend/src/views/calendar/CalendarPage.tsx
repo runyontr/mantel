@@ -1,3 +1,4 @@
+import { eventIsVisible } from '../../components/eventColor'
 import {
   addDays,
   addMonths,
@@ -128,7 +129,7 @@ export function CalendarPage() {
   const [shown, setShown] = useState(fetched)
   if (fetched && fetched !== shown) setShown(fetched)
   const allEvents = fetched ?? (kind === 'month' || stripKind ? shown : undefined) ?? []
-  const events = allEvents.filter((e) => isVisible(e.user_id))
+  const events = allEvents.filter((e) => eventIsVisible(e, isVisible))
 
   // Where the last button press is scrolling to. The anchor only moves once a smooth
   // scroll gets there, so three quick taps on › counted from the anchor would all land

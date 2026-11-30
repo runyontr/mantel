@@ -175,6 +175,7 @@ def _apply_remote_event(db: Session, cal: Calendar, item: RemoteEvent) -> int:
             all_day=item.all_day,
             timezone=item.timezone,
             recurring_event_id=item.recurring_event_id,
+            ical_uid=item.ical_uid,
             origin=cal.account.provider,
             sync_state="synced",
             remote_updated_at=item.updated,
@@ -201,6 +202,8 @@ def _apply_remote_event(db: Session, cal: Calendar, item: RemoteEvent) -> int:
     existing.timezone = item.timezone
     existing.remote_etag = item.etag
     existing.recurring_event_id = item.recurring_event_id
+    if item.ical_uid:
+        existing.ical_uid = item.ical_uid
     existing.remote_updated_at = item.updated
     _apply_recurrence(existing, item)
     return 1

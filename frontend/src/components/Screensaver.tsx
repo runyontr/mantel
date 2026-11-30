@@ -1,3 +1,4 @@
+import { eventBackground } from './eventColor'
 import { useQuery } from '@tanstack/react-query'
 import { addDays, format } from 'date-fns'
 import { useEffect, useState } from 'react'
@@ -127,7 +128,7 @@ function ClockScreen() {
         <ul className="saver__agenda">
           {remaining.map((e) => (
             <li key={e.id}>
-              <span className="saver__dot" style={{ background: e.color }} />
+              <span className="saver__dot" style={{ background: eventBackground(e) }} />
               <span className="saver__agenda-time">
                 {e.all_day ? 'All day' : format(new Date(e.start_at), 'h:mm a')}
               </span>

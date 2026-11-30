@@ -1,3 +1,4 @@
+import { eventBackground } from '../../components/eventColor'
 import { addDays, differenceInCalendarMonths, format, isSameMonth, isToday } from 'date-fns'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarEvent } from '../../api/types'
@@ -302,7 +303,7 @@ function FullMonthBlock({
                   <button
                     key={e.id}
                     className="chip chip--month"
-                    style={{ background: e.color }}
+                    style={{ background: eventBackground(e) }}
                     onClick={() => onSelectEvent(e)}
                   >
                     {e.title}

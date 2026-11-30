@@ -80,6 +80,23 @@ WIDGET_TYPES: list[WidgetTypeOut] = [
         default_size="small",
         config_schema={"text": "The note contents"},
     ),
+    WidgetTypeOut(
+        type="school_day",
+        name="School day",
+        description=(
+            "Today's rotation Day, each child's special and lessons, and the day's reminders "
+            "as a tick list. Reads a 'School Day' calendar of all-day 'Day N' events and a "
+            "Reminders calendar whose titles start with a child's name ('Oliver: bring "
+            "violin'); reminders with no name are for everyone."
+        ),
+        default_size="large",
+        config_schema={
+            "school_calendar_id": "Calendar holding the all-day 'Day N' events",
+            "reminders_calendar_id": "Calendar holding the day's reminders",
+            "user_ids": "The children, as family member ids; one column each",
+            "ticks": "Managed by the widget: reminder ids ticked off today, keyed by date",
+        },
+    ),
 ]
 
 VALID_TYPES = {w.type for w in WIDGET_TYPES}

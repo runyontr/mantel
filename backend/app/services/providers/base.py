@@ -90,6 +90,7 @@ class RemoteEvent:
     timezone: str | None = None
     recurrence_rule: str | None = None  # RRULE body, no "RRULE:" prefix
     recurring_event_id: str | None = None
+    ical_uid: str | None = None
     exdates: list[datetime] = field(default_factory=list)
     updated: datetime | None = None
 

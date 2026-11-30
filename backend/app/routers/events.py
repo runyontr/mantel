@@ -5,12 +5,13 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import Calendar, Event
+from ..models import Calendar, Event, User
 from ..schemas import EventCreate, EventOut, EventUpdate
 from ..serializers import event_out
 from ..services import recurrence
 from ..services.notify import calendar_changed
 from ..services.pushqueue import mark_pending, request_push
+from ..services.shared_events import merge_shared
 from ..timeutil import to_utc
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -84,7 +85,11 @@ def list_events(
     end: datetime = Query(
         description="Range end, exclusive.", examples=["2026-08-08T00:00:00Z"]
     ),
-    calendar_ids: str | None = Query(default=None, description="Comma-separated calendar ids."),
+    calendar_ids: str | None = Query(
+        default=None,
+        description="Comma-separated calendar ids. Naming a calendar includes it even when it "
+        "is hidden from the grid; without this, hidden calendars are left out.",
+    ),
     user_ids: str | None = Query(
         default=None, description="Comma-separated user ids; matches calendars they claimed."
     ),
@@ -137,6 +142,9 @@ def list_events(
 
     if calendar_ids:
         stmt = stmt.where(Event.calendar_id.in_(_id_list(calendar_ids, "calendar_ids")))
+    else:
+        # A calendar kept off the grid is still there for anyone who names it.
+        stmt = stmt.where(Calendar.hide_from_grid.is_not(True))
     if user_ids:
         stmt = stmt.where(Calendar.claimed_by_user_id.in_(_id_list(user_ids, "user_ids")))
     elif not include_unclaimed:
@@ -156,7 +164,9 @@ def list_events(
             expanded.append(row)
 
     expanded.sort(key=lambda e: (e.start_at, e.id))
-    return [event_out(e) for e in expanded]
+    members = list(db.scalars(select(User)))
+    household_ids = {u.id for u in members if u.is_household}
+    return merge_shared(expanded, household_ids, members)
 
 
 @router.post(

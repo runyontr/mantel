@@ -149,6 +149,7 @@ class ICloudProvider:
             timezone=_tzid_of(start_prop),
             recurrence_rule=_rrule_of(component),
             recurring_event_id=recurring_event_id,
+            ical_uid=_text(component.get("UID")),
             exdates=[self._naive_utc(d) for d in _exdates_of(component)],
             updated=self._naive_utc(
                 _dt_of(component.get("LAST-MODIFIED")) or _dt_of(component.get("DTSTAMP"))
