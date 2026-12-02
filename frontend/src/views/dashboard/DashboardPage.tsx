@@ -4,6 +4,8 @@ import { api } from '../../api/client'
 import { useEntityMutation } from '../../api/hooks'
 import type { CalendarEvent } from '../../api/types'
 import { EventModal } from '../../components/EventModal'
+import { canDelete } from '../../device'
+import { ReviewBox } from './ReviewBox'
 import { WIDGETS } from './widgets'
 
 interface Widget {
@@ -100,6 +102,8 @@ export function DashboardPage() {
         </div>
       )}
 
+      <ReviewBox />
+
       <div className="dash__grid">
         {widgets.map((w, i) => {
           const def = WIDGETS[w.widget_type]
@@ -120,9 +124,11 @@ export function DashboardPage() {
                   <button className="iconbtn" onClick={() => cycleSize(w)}>
                     {w.size}
                   </button>
-                  <button className="iconbtn iconbtn--danger" onClick={() => removeWidget.mutate(w.id)}>
-                    Remove
-                  </button>
+                  {canDelete() && (
+                    <button className="iconbtn iconbtn--danger" onClick={() => removeWidget.mutate(w.id)}>
+                      Remove
+                    </button>
+                  )}
                 </div>
               )}
               {def ? (

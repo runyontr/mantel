@@ -9,7 +9,7 @@ import {
   isSameMonth,
   startOfMonth,
 } from 'date-fns'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useEvents, useSettings, useUsers } from '../../api/hooks'
 import type { CalendarEvent } from '../../api/types'
@@ -17,6 +17,7 @@ import { EventModal } from '../../components/EventModal'
 import { usePersonFilter } from '../../hooks/usePersonFilter'
 import { useSwipe } from '../../hooks/useSwipe'
 import { MonthView, type MonthScrollRequest } from './MonthView'
+import { useHourZoom } from '../../hooks/useHourZoom'
 import { TimeGridView } from './TimeGridView'
 import { TimeStripView, type StripScrollRequest } from './TimeStripView'
 import {
@@ -66,6 +67,9 @@ export function CalendarPage() {
   const [modalOpen, setModalOpen] = useState(false)
 
   const weekStartsOn = (settings?.first_day_of_week === 1 ? 1 : 0) as 0 | 1
+  // Hour height: the display-size setting, times this screen's own pinch zoom.
+  const baseHour = 64 * SCALE_FACTOR[settings?.display_scale ?? 'normal']
+  const [zoom, setZoom] = useHourZoom()
   const kind = isViewKind(view) ? view : null
   const range = rangeFor(kind ?? 'week', anchor, weekStartsOn)
 
@@ -194,6 +198,14 @@ export function CalendarPage() {
     else if (stripKind) stepStrip(dir)
     else setAnchor((a) => step(kind ?? 'week', a, dir))
   }
+  // "Hey Jarvis, next week" arrives from the voice panel as a window event.
+  const stepRef = useRef(goStep)
+  stepRef.current = goStep
+  useEffect(() => {
+    const onStep = (e: Event) => stepRef.current((e as CustomEvent<number>).detail < 0 ? -1 : 1)
+    window.addEventListener('jarvis:step', onStep)
+    return () => window.removeEventListener('jarvis:step', onStep)
+  }, [])
   const onVisibleMonthChange = (month: Date) => {
     if (pending.current && isSameMonth(month, pending.current.month)) pending.current = null
     // Keep the anchor on the month in view so Week/Day open somewhere sensible. In the
@@ -311,7 +323,8 @@ export function CalendarPage() {
             dayStartHour={settings?.day_start_hour ?? 7}
             dayEndHour={settings?.day_end_hour ?? 22}
             use24h={settings?.time_format_24h ?? false}
-            hourHeight={64 * SCALE_FACTOR[settings?.display_scale ?? 'normal']}
+            hourHeight={baseHour * zoom}
+            zoom={{ baseHour, value: zoom, onChange: setZoom }}
             scrollRequest={stripReq}
             onVisibleStartChange={onVisibleStartChange}
             onExtend={(side) => setStripWin((w) => extendDayWindow(w, side))}
@@ -325,7 +338,8 @@ export function CalendarPage() {
             dayStartHour={settings?.day_start_hour ?? 7}
             dayEndHour={settings?.day_end_hour ?? 22}
             use24h={settings?.time_format_24h ?? false}
-            hourHeight={64 * SCALE_FACTOR[settings?.display_scale ?? 'normal']}
+            hourHeight={baseHour * zoom}
+            zoom={{ baseHour, value: zoom, onChange: setZoom }}
             onSelectEvent={openEvent}
             onSelectSlot={openSlot}
           />

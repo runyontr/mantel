@@ -1,8 +1,9 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -275,6 +276,46 @@ class ListItem(TimestampMixin, Base):
 
     list: Mapped[ShoppingList] = relationship(back_populates="items")
     assigned_to: Mapped[User | None] = relationship()
+
+
+class Dinner(TimestampMixin, Base):
+    """What's for dinner on a night. One row per date; a night nobody has planned has no
+    row. Household-wide and local to Mantel: it is not a calendar and never syncs."""
+
+    __tablename__ = "dinners"
+
+    # A plain local date (the home timezone's), like an all-day event's: no conversion.
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    text: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class ReviewItem(TimestampMixin, Base):
+    """Something an automation found (an emailed newsletter, a flyer) but was not sure
+    enough to put on a calendar by itself. It waits on the wall until a person adds it
+    (through the normal event editor) or skips it. Local to Mantel; never syncs."""
+
+    __tablename__ = "review_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Local dates and HH:MM wall-clock times in the home timezone, as the source gave them.
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    end_day: Mapped[date | None] = mapped_column(Date)
+    all_day: Mapped[bool] = mapped_column(Boolean, default=True)
+    start_time: Mapped[str | None] = mapped_column(String(5))
+    end_time: Mapped[str | None] = mapped_column(String(5))
+    location: Mapped[str | None] = mapped_column(String(300))
+    # The provider calendar it was meant for (a Google calendar id), matched to one of ours
+    # when shown. Empty when there is no obvious target.
+    target_remote_id: Mapped[str | None] = mapped_column(String(255))
+    reason: Mapped[str | None] = mapped_column(String(300))
+    source_quote: Mapped[str | None] = mapped_column(String(500))
+    source_subject: Mapped[str | None] = mapped_column(String(300))
+    source_link: Mapped[str | None] = mapped_column(String(500))
+    # The submitter's own identity for the item, so a re-run does not queue it twice.
+    source_key: Mapped[str | None] = mapped_column(String(300), index=True)
+    event_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class WeatherCache(Base):

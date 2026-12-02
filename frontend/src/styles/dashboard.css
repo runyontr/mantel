@@ -559,3 +559,120 @@
   color: var(--text-dim);
   border: 1px solid var(--border);
 }
+
+/* --------------------------- Dinner (Today widget) ------------------------- */
+
+.dinner {
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--scale));
+  margin-top: calc(12px * var(--scale));
+  padding-top: calc(10px * var(--scale));
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.dinner__icon {
+  font-size: var(--font-lg);
+}
+
+.dinner__night {
+  display: flex;
+  align-items: baseline;
+  gap: calc(8px * var(--scale));
+  min-height: var(--touch);
+  min-width: 0;
+  padding: 0 calc(12px * var(--scale));
+  border: none;
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dinner__night:first-of-type {
+  flex: 1 1 auto;
+}
+
+.dinner__night:active {
+  background: var(--accent-soft);
+}
+
+.dinner__label {
+  font-size: var(--font-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.dinner__text {
+  font-size: var(--font-md);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.dinner__night[data-empty='true'] .dinner__text {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.dinner__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  font-size: var(--font-md);
+}
+
+/* ------------------------------- To review -------------------------------- */
+
+.reviewbox {
+  background: var(--bg-elev);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: calc(14px * var(--scale));
+  margin-bottom: calc(14px * var(--scale));
+}
+
+.reviewbox__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--scale));
+}
+
+.reviewbox__item {
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--scale));
+  min-width: 0;
+}
+
+.reviewbox__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.reviewbox__title {
+  font-size: var(--font-md);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reviewbox__when {
+  color: var(--accent);
+}
+
+.reviewbox__why {
+  font-size: var(--font-sm);
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

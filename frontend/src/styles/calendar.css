@@ -905,3 +905,45 @@ a.btn {
     padding-right: 10px;
   }
 }
+
+/* ------------------------------ Scrollbars -------------------------------- */
+
+/* Chromium's default bar is a few pixels wide: fine for a mouse, hard to grab with a
+   finger on the wall. A wide, high-contrast thumb on the calendar's scrollers only.
+   Deliberately the ::-webkit- form and not scrollbar-width/scrollbar-color: Chromium
+   ignores these pseudo-elements on an element that sets either standard property. The
+   Week/3 Day column maths measure the scroller without its bar (.timestrip__ruler), so
+   a wider bar does not push the last column off the edge. */
+.timestrip::-webkit-scrollbar,
+.timegrid__body::-webkit-scrollbar,
+.monthscroll::-webkit-scrollbar {
+  width: calc(18px * var(--scale));
+  height: calc(18px * var(--scale));
+}
+
+.timestrip::-webkit-scrollbar-track,
+.timegrid__body::-webkit-scrollbar-track,
+.monthscroll::-webkit-scrollbar-track {
+  background: var(--bg-elev);
+}
+
+.timestrip::-webkit-scrollbar-thumb,
+.timegrid__body::-webkit-scrollbar-thumb,
+.monthscroll::-webkit-scrollbar-thumb {
+  background: var(--text-dim);
+  border-radius: calc(9px * var(--scale));
+  /* Inset from the track so the thumb reads as a handle, not a stripe. */
+  border: calc(3px * var(--scale)) solid var(--bg-elev);
+  min-height: calc(56px * var(--scale));
+}
+
+.timestrip::-webkit-scrollbar-thumb:active,
+.timegrid__body::-webkit-scrollbar-thumb:active,
+.monthscroll::-webkit-scrollbar-thumb:active {
+  background: var(--accent);
+}
+
+.timestrip::-webkit-scrollbar-corner,
+.timegrid__body::-webkit-scrollbar-corner {
+  background: var(--bg-elev);
+}

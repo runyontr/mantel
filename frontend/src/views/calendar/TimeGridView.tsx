@@ -3,6 +3,24 @@ import { format, isToday } from 'date-fns'
 import { useEffect, useMemo, useRef } from 'react'
 import type { CalendarEvent } from '../../api/types'
 import { overlapsDay, startOfLocalDay } from './overlap'
+import { usePinchZoom } from '../../hooks/useHourZoom'
+
+/** Pinch zoom of the hour rows: the hour height at zoom 1, the zoom, and its setter. */
+export interface ZoomProps {
+  baseHour: number
+  value: number
+  onChange: (zoom: number) => void
+}
+
+export function zoomOptions(zoom: ZoomProps | undefined, hourHeight: number, hours: number) {
+  return {
+    enabled: !!zoom,
+    baseHour: zoom?.baseHour ?? hourHeight,
+    hours,
+    zoom: zoom?.value ?? 1,
+    setZoom: zoom?.onChange ?? (() => {}),
+  }
+}
 
 interface Props {
   days: Date[]
@@ -11,6 +29,8 @@ interface Props {
   dayEndHour: number
   use24h: boolean
   hourHeight: number
+  /** Pinch zoom: hour height at zoom 1, the zoom, and a setter. All three or none. */
+  zoom?: ZoomProps
   onSelectEvent: (e: CalendarEvent) => void
   onSelectSlot: (start: Date) => void
 }
@@ -29,17 +49,23 @@ export function TimeGridView({
   dayEndHour,
   use24h,
   hourHeight,
+  zoom,
   onSelectEvent,
   onSelectSlot,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hours = Array.from({ length: dayEndHour - dayStartHour }, (_, i) => dayStartHour + i)
+  usePinchZoom(scrollRef, zoomOptions(zoom, hourHeight, hours.length))
 
+  // Opens near the current hour. Not re-run on a zoom: that would yank the view back to
+  // now in the middle of a pinch. The pinch keeps its own place.
+  const hourRef = useRef(hourHeight)
+  hourRef.current = hourHeight
   useEffect(() => {
     const now = new Date()
-    const offset = (now.getHours() - dayStartHour - 1) * hourHeight
+    const offset = (now.getHours() - dayStartHour - 1) * hourRef.current
     if (scrollRef.current && offset > 0) scrollRef.current.scrollTop = offset
-  }, [dayStartHour, hourHeight])
+  }, [dayStartHour, zoom?.baseHour])
 
   const allDay = events.filter((e) => e.all_day)
 

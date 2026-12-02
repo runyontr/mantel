@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { canDelete } from '../device'
 import { useCalendars, useCreateEvent, useDeleteEvent, useUpdateEvent, useUsers } from '../api/hooks'
 import type { CalendarEvent } from '../api/types'
 import { calendarLabel, providerPossessive } from '../api/providers'
@@ -11,14 +12,28 @@ import { DEFAULT_MINUTES, endFor, toLocalInput } from './eventTimes'
 import { acquireReloadGuard } from '../hooks/useVersionPoll'
 import { type Freq, RecurrencePicker, buildRule, parseRule } from './RecurrencePicker'
 
+/** A new event filled in ahead of time, e.g. from the review queue. */
+export interface EventDraft {
+  title: string
+  location?: string | null
+  description?: string | null
+  allDay: boolean
+  start: Date
+  end: Date
+  calendarId?: number | null
+}
+
 interface Props {
   event: CalendarEvent | null
   defaultStart: Date | null
+  draft?: EventDraft | null
   onClose: () => void
+  /** Called with the new event after a successful create. */
+  onCreated?: (event: CalendarEvent) => void
 }
 
 
-export function EventModal({ event, defaultStart, onClose }: Props) {
+export function EventModal({ event, defaultStart, draft = null, onClose, onCreated }: Props) {
   const { data: calendars = [] } = useCalendars()
   const { data: users = [] } = useUsers()
   const create = useCreateEvent()
@@ -37,14 +52,14 @@ export function EventModal({ event, defaultStart, onClose }: Props) {
   const writable = pickableCalendars(calendars)
   const choices = isNew ? writable : pickableCalendars(calendars, event.calendar_id)
 
-  const [title, setTitle] = useState(event?.title ?? '')
-  const [location, setLocation] = useState(event?.location ?? '')
-  const [description, setDescription] = useState(event?.description ?? '')
-  const [allDay, setAllDay] = useState(event?.all_day ?? false)
+  const [title, setTitle] = useState(event?.title ?? draft?.title ?? '')
+  const [location, setLocation] = useState(event?.location ?? draft?.location ?? '')
+  const [description, setDescription] = useState(event?.description ?? draft?.description ?? '')
+  const [allDay, setAllDay] = useState(event?.all_day ?? draft?.allDay ?? false)
   // Whose event is this? Chosen first, because it is the question somebody actually
   // has in mind -- the calendar is a consequence of it. Derived from the event's own
   // calendar when editing, so an existing event opens showing the truth.
-  const start0 = initialSelection(choices, users, event?.calendar_id ?? null)
+  const start0 = initialSelection(choices, users, event?.calendar_id ?? draft?.calendarId ?? null)
   const [profileId, setProfileId] = useState<number | null>(start0.profileId)
   const [calendarId, setCalendarId] = useState<number | null>(start0.calendarId)
 
@@ -57,17 +72,18 @@ export function EventModal({ event, defaultStart, onClose }: Props) {
         calendars.find((c) => c.id === calendarId),
       )
   const [start, setStart] = useState(
-    toLocalInput(event ? new Date(event.start_at) : (defaultStart ?? new Date())),
+    toLocalInput(event ? new Date(event.start_at) : (draft?.start ?? defaultStart ?? new Date())),
   )
   const [end, setEnd] = useState(
     toLocalInput(
       event
         ? new Date(event.end_at)
-        : new Date((defaultStart ?? new Date()).getTime() + DEFAULT_MINUTES * 60_000),
+        : (draft?.end ??
+            new Date((defaultStart ?? new Date()).getTime() + DEFAULT_MINUTES * 60_000)),
     ),
   )
   // An existing event's end was chosen by somebody; a new one's is only a default.
-  const [endEdited, setEndEdited] = useState(!isNew)
+  const [endEdited, setEndEdited] = useState(!isNew || !!draft)
   const [error, setError] = useState<string | null>(null)
   const [repeat, setRepeat] = useState(() => parseRule(event?.recurrence_rule))
 
@@ -75,11 +91,11 @@ export function EventModal({ event, defaultStart, onClose }: Props) {
     // Calendars arrive after the first render, so the opening choice has to be made
     // again once they do.
     if (calendarId === null && choices.length > 0) {
-      const pick = initialSelection(choices, users, event?.calendar_id ?? null)
+      const pick = initialSelection(choices, users, event?.calendar_id ?? draft?.calendarId ?? null)
       setProfileId(pick.profileId)
       setCalendarId(pick.calendarId)
     }
-  }, [choices, users, calendarId, event])
+  }, [choices, users, calendarId, event, draft])
 
   // Hold off the kiosk auto-reload while someone is mid-edit.
   useEffect(() => acquireReloadGuard(), [])
@@ -112,7 +128,8 @@ export function EventModal({ event, defaultStart, onClose }: Props) {
     }
     try {
       if (isNew) {
-        await create.mutateAsync(body)
+        const created = await create.mutateAsync(body)
+        onCreated?.(created as CalendarEvent)
         // Remembered only once it is actually used, so idly opening the dialog and
         // cancelling does not change where the next event goes.
         rememberLastTarget(profileId, calendarId)
@@ -284,7 +301,7 @@ export function EventModal({ event, defaultStart, onClose }: Props) {
         {error && <p className="modal__error">{error}</p>}
 
         <div className="modal__actions">
-          {!isNew && !readOnly && (
+          {!isNew && !readOnly && canDelete() && (
             <button className="btn btn--danger" onClick={destroy} disabled={busy}>
               Delete
             </button>

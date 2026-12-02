@@ -312,6 +312,64 @@ button {
   }
 }
 
+/* ---- Clock at the bottom of the side rail ---- */
+
+/* Hidden in the phone/portrait bottom bar: a phone shows the time already, and that bar
+   has no room. */
+.railclock {
+  display: none;
+}
+
+@media (orientation: landscape) and (min-width: 700px) {
+  .railclock {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    order: 2;
+    margin-top: 6px;
+    padding: 10px 0 4px;
+    border-top: 1px solid var(--border);
+    width: 100%;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .railclock__time {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    column-gap: 3px;
+  }
+
+  .railclock__digits {
+    font-size: calc(1.3rem * var(--scale));
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .railclock__meridiem,
+  .railclock__day,
+  .railclock__date {
+    font-size: var(--font-xs);
+    color: var(--text-dim);
+  }
+
+  .railclock__day {
+    margin-top: 4px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* The version badge and the clock under it sit together at the bottom of the rail. */
+  .shell__nav .version-badge {
+    order: 1;
+    margin-top: auto;
+  }
+}
+
 /* ---- Version badge ---- */
 
 .version-badge {

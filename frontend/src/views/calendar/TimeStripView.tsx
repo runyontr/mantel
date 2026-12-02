@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarEvent } from '../../api/types'
 import { useLightSnap } from '../../hooks/useLightSnap'
 import { DAY_FULL_PAD, firstVisibleIndex, spanOf, stripStartFor, type DayWindow, type StripKind, daysIn } from './dateRange'
-import { AllDayChips, DayColumn, HourGutter } from './TimeGridView'
+import { usePinchZoom } from '../../hooks/useHourZoom'
+import { AllDayChips, DayColumn, HourGutter, zoomOptions, type ZoomProps } from './TimeGridView'
 
 /** Ask the strip to bring a day to the first column. `id` makes repeat requests for the
  *  same day (tapping Today twice) distinct. */
@@ -24,6 +25,7 @@ interface Props {
   dayEndHour: number
   use24h: boolean
   hourHeight: number
+  zoom?: ZoomProps
   scrollRequest?: StripScrollRequest | null
   /** The first fully visible day changed. */
   onVisibleStartChange?: (day: Date) => void
@@ -53,6 +55,7 @@ export function TimeStripView({
   dayEndHour,
   use24h,
   hourHeight,
+  zoom,
   scrollRequest,
   onVisibleStartChange,
   onExtend,
@@ -203,11 +206,16 @@ export function TimeStripView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  usePinchZoom(scroller, zoomOptions(zoom, hourHeight, hours.length))
+
   // Opens near the current hour, or the start of the day if that is already behind us.
+  // Not re-run on a zoom, which would yank the view back to now mid-pinch.
+  const hourRef = useRef(hourHeight)
+  hourRef.current = hourHeight
   useEffect(() => {
-    const offset = (new Date().getHours() - dayStartHour - 1) * hourHeight
+    const offset = (new Date().getHours() - dayStartHour - 1) * hourRef.current
     if (scroller.current && offset > 0) scroller.current.scrollTop = offset
-  }, [dayStartHour, hourHeight])
+  }, [dayStartHour, zoom?.baseHour])
 
   const hasAllDay = events.some((e) => e.all_day)
   const visibleIndex = differenceInCalendarDays(visibleStart, days[0])

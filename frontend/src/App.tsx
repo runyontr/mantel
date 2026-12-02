@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSettings } from './api/hooks'
 import { bookmarkLabel, safeBookmarkUrl } from './components/bookmark'
 import { Screensaver } from './components/Screensaver'
+import { RailClock } from './components/RailClock'
 import { VersionBadge } from './components/VersionBadge'
+import { JarvisPanel, isWall } from './jarvis/JarvisPanel'
 import { useBurnInShift } from './hooks/useIdle'
 import { useOnline } from './hooks/useOnline'
 import { useViewportFit } from './hooks/useViewportFit'
@@ -28,6 +30,8 @@ const NAV = [
 export function App() {
   const { data: settings } = useSettings()
   const onCalendar = useLocation().pathname.startsWith('/calendar')
+  // The voice panel is per device: only the kitchen wall opts in (see JarvisPanel).
+  const [wall] = useState(isWall)
 
   // Keeps the app the height of the space actually available, so a phone keyboard
   // never covers the nav or a modal's Save button.
@@ -89,15 +93,17 @@ export function App() {
           ))}
         </span>
 
-        {NAV.map((item) => (
+        {NAV.filter((item) => !(wall && item.to === '/settings')).map((item) => (
           <NavLink key={item.to} to={item.to} className="navbtn">
             <span>{item.label}</span>
           </NavLink>
         ))}
         <VersionBadge />
+        <RailClock use24h={settings?.time_format_24h ?? false} />
       </nav>
       {!online && <div className="offline">Offline — showing the last known schedule</div>}
       <Screensaver />
+      {wall && <JarvisPanel />}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { canDelete } from '../../device'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../../api/client'
@@ -111,9 +112,11 @@ function ListCard({ list }: { list: SharedList }) {
               Clear {checkedCount}
             </button>
           )}
-          <button className="iconbtn iconbtn--danger" onClick={() => removeList.mutate(undefined as never)}>
-            Delete
-          </button>
+          {canDelete() && (
+            <button className="iconbtn iconbtn--danger" onClick={() => removeList.mutate(undefined as never)}>
+              Delete
+            </button>
+          )}
         </div>
       </div>
 
@@ -129,13 +132,15 @@ function ListCard({ list }: { list: SharedList }) {
               {item.checked ? '✓' : ''}
             </button>
             <span className="listitem__text">{item.text}</span>
-            <button
-              className="listitem__remove"
-              aria-label={`Remove ${item.text}`}
-              onClick={() => removeItem.mutate(item.id)}
-            >
-              ✕
-            </button>
+            {canDelete() && (
+              <button
+                className="listitem__remove"
+                aria-label={`Remove ${item.text}`}
+                onClick={() => removeItem.mutate(item.id)}
+              >
+                ✕
+              </button>
+            )}
           </li>
         ))}
       </ul>

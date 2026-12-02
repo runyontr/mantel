@@ -15,11 +15,13 @@ from .routers import (
     accounts,
     calendars,
     dashboard,
+    dinners,
     events,
     feeds,
     lists,
     meta,
     photos,
+    review,
     sync,
     users,
     weather,
@@ -92,6 +94,8 @@ app.include_router(dashboard.router, prefix="/api")
 app.include_router(photos.router, prefix="/api")
 app.include_router(weather.router, prefix="/api")
 app.include_router(lists.router, prefix="/api")
+app.include_router(dinners.router, prefix="/api")
+app.include_router(review.router, prefix="/api")
 app.include_router(feeds.router, prefix="/api")
 
 

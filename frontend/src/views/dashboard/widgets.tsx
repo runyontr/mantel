@@ -1,13 +1,21 @@
 import { eventBackground, eventOwners } from '../../components/eventColor'
 import { addDays, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useCalendars, useEntityMutation, useEvents, useUsers, useWeather } from '../../api/hooks'
 import type { SharedList } from '../../api/types'
 import type { CalendarEvent } from '../../api/types'
 import { overlapsDay } from '../calendar/overlap'
-import { localDateKey, parseSchoolDay, splitReminder, tickedOn, toggleTick } from './schoolDay'
+import { DinnerStrip } from './DinnerStrip'
+import {
+  localDateKey,
+  matchReminder,
+  parseSchoolDay,
+  splitReminder,
+  tickedOn,
+  toggleTick,
+} from './schoolDay'
 
 export interface WidgetProps {
   config: Record<string, unknown>
@@ -118,6 +126,7 @@ function TodayAgenda({ config, onOpenEvent, onNewEvent }: WidgetProps) {
           )
         })}
       </div>
+      <DinnerStrip />
     </>
   )
 }
@@ -499,6 +508,21 @@ function SchoolDayWidget({ config, onConfigChange }: WidgetProps) {
   const { data: reminderEvents = [] } = useCalendarEvents([remindersId], today, addDays(today, 1))
 
   const kids = users.filter((u) => kidIds.includes(u.id))
+
+  // "Hey Jarvis, tick off pajamas" arrives from the voice panel. It only ever ticks (never
+  // unticks) a reminder that is not ticked yet, and only when exactly one matches.
+  const onSpokenTick = useRef<(said: string) => void>(() => {})
+  onSpokenTick.current = (said: string) => {
+    const todays = reminderEvents.filter((e) => overlapsDay(e, today))
+    const id = matchReminder(todays.map((e) => ({ id: e.id, label: e.title })), said)
+    if (id !== null && !tickedOn(config.ticks, todayKey).includes(id))
+      onConfigChange({ ...config, ticks: toggleTick(config.ticks, todayKey, id) })
+  }
+  useEffect(() => {
+    const handler = (e: Event) => onSpokenTick.current((e as CustomEvent<string>).detail)
+    window.addEventListener('jarvis:tick', handler)
+    return () => window.removeEventListener('jarvis:tick', handler)
+  }, [])
 
   if (editing) {
     const toggleKid = (id: number) =>

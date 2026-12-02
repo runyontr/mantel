@@ -37,11 +37,13 @@ export function useVersionPoll() {
         // Dispatched before the baseline check so the very first successful poll
         // also clears any offline state.
         window.dispatchEvent(new Event('famcal:reachable'))
+        // A rebuild of the same version (a self-hosted fork) changes only the build time.
+        const build = `${info.version}|${info.build_time}`
         if (baseline.current === null) {
-          baseline.current = info.version
+          baseline.current = build
           return
         }
-        if (info.version !== baseline.current) pendingReload.current = true
+        if (build !== baseline.current) pendingReload.current = true
       } catch {
         // Either the server is restarting mid-deploy or the network is down.
         // Either way the screen is showing stale data and should say so.

@@ -203,6 +203,31 @@ POST /api/dashboard/widgets
 Sizes are `small`, `medium`, `large`. Reorder with `PATCH /api/dashboard/widgets/{id}` and a
 new `position`.
 
+### 8. Plan dinner
+
+```http
+PUT /api/dinners/2026-12-04
+{ "text": "Going out" }
+```
+
+One free-text dinner per local date, shown on the dashboard's Today widget for tonight and
+tomorrow. `PUT` replaces whatever was there; `DELETE /api/dinners/{date}` clears it.
+`GET /api/dinners?start=&end=` (inclusive, at most 62 days) returns only planned nights.
+
+### 9. Hand something to a person instead of guessing
+
+```http
+POST /api/review
+{ "title": "Picture retake day", "day": "2026-12-09", "all_day": true,
+  "target_remote_id": "kid@gmail.com", "reason": "date was unclear",
+  "source_quote": "Retakes next Wed", "source_key": "2026-12-09|kid|picture retake" }
+```
+
+For automations that find a possible event but aren't sure. It shows on the dashboard in a
+"To review" box with Add (opens the event editor filled in) and Skip. `target_remote_id`
+is the provider id of the calendar you meant (a Google calendar id); it is matched to a
+synced calendar here. A pending item with the same `source_key` is not queued twice.
+
 ## Things that will trip you up
 
 - **Read-only calendars return 403.** Holidays, shared subscriptions and calendars somebody
@@ -248,6 +273,8 @@ new `position`.
 | Photos    | `GET/POST /api/photos`, `GET /api/photos/{id}/file`, `DELETE /api/photos/{id}` |
 | Weather   | `GET /api/weather`, `GET /api/weather/search?q=`                              |
 | Lists     | `GET/POST /api/lists`, `GET/PATCH/DELETE /api/lists/{id}`, `POST /api/lists/{id}/items`, `PATCH/DELETE /api/lists/{id}/items/{item_id}`, `POST /api/lists/{id}/clear-checked` |
+| Dinners   | `GET /api/dinners?start=&end=`, `PUT/DELETE /api/dinners/{YYYY-MM-DD}`         |
+| Review    | `GET/POST /api/review`, `POST /api/review/{id}/added`, `POST /api/review/{id}/skip` |
 | Feeds     | `GET /api/feeds/token`, `GET /api/feeds/all.ics?token=`, `GET /api/feeds/{calendar_id}.ics?token=` |
 | Sync      | `GET /api/sync/status`, `POST /api/sync/run`, `POST /api/sync/calendars`      |
 | Settings  | `GET/PATCH /api/settings`                                                     |

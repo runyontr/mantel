@@ -128,3 +128,29 @@ export function localDateKey(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+
+const FILLER = new Set(['the', 'a', 'an', 'my', 'our', 'for', 'to', 's', 'off', 'is'])
+
+function words(s: string): string[] {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map((w) => w.replace(/s$/, '')) // "books" and "book" are the same reminder
+    .filter((w) => w && !FILLER.has(w))
+}
+
+/**
+ * Which of today's reminders a spoken "tick off ..." means: the one containing every word
+ * said ("pajamas" -> "Hazel: wear pajamas to school"). Nothing when no reminder, or more than
+ * one, matches -- ticking the wrong one is worse than saying nothing.
+ */
+export function matchReminder(items: { id: number; label: string }[], said: string): number | null {
+  const want = words(said)
+  if (want.length === 0) return null
+  const hits = items.filter((r) => {
+    const have = new Set(words(r.label))
+    return want.every((w) => have.has(w))
+  })
+  return hits.length === 1 ? hits[0].id : null
+}

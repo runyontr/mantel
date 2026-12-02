@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSchoolDay, splitReminder, tickedOn, toggleTick } from './schoolDay'
+import { matchReminder, parseSchoolDay, splitReminder, tickedOn, toggleTick } from './schoolDay'
 
 describe('parseSchoolDay', () => {
   it('reads the structured description when there is one', () => {
@@ -80,5 +80,25 @@ describe('ticks', () => {
   it('treats junk config as nothing ticked', () => {
     expect(tickedOn(undefined, '2026-12-02')).toEqual([])
     expect(tickedOn({ '2026-12-02': ['x', 3] }, '2026-12-02')).toEqual([3])
+  })
+})
+
+describe('matchReminder', () => {
+  const items = [
+    { id: 1, label: 'Hazel: wear pajamas to school' },
+    { id: 2, label: 'Oliver: library books due' },
+    { id: 3, label: 'Hazel: library book due' },
+  ]
+
+  it('finds the reminder that has every word said', () => {
+    expect(matchReminder(items, 'pajamas')).toBe(1)
+    expect(matchReminder(items, "Oliver's library books")).toBe(2)
+    expect(matchReminder(items, 'the library book for Hazel')).toBe(3)
+  })
+
+  it('refuses to guess between two', () => {
+    expect(matchReminder(items, 'library books')).toBeNull()
+    expect(matchReminder(items, 'homework')).toBeNull()
+    expect(matchReminder(items, 'the')).toBeNull()
   })
 })

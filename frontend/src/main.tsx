@@ -8,10 +8,12 @@ import './styles/calendar.css'
 import './styles/settings.css'
 import './styles/dashboard.css'
 import './styles/screensaver.css'
+import './styles/jarvis.css'
 import { CalendarPage } from './views/calendar/CalendarPage'
 import { DashboardPage } from './views/dashboard/DashboardPage'
 import { ListsPage } from './views/lists/ListsPage'
 import { SettingsPage } from './views/settings/SettingsPage'
+import { isWall } from './device'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,7 +32,8 @@ const router = createBrowserRouter([
       { path: 'calendar/:view', element: <CalendarPage /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'lists', element: <ListsPage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      // The wall never opens Settings (see device.ts); configure from a phone or computer.
+      { path: 'settings', element: isWall() ? <Navigate to="/dashboard" replace /> : <SettingsPage /> },
       // The API guide used to be its own page. Keep old bookmarks and kiosk
       // shortcuts working by sending them to the tab that replaced it.
       { path: 'docs', element: <Navigate to="/settings?tab=api" replace /> },
