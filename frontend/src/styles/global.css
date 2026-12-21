@@ -172,7 +172,8 @@ button {
   left: 0;
   right: 0;
   top: var(--app-offset, 0px);
-  height: var(--app-height, 100%);
+  /* --osk-height: the wall's on-screen keyboard, while it is up (OnScreenKeyboard.tsx). */
+  height: calc(var(--app-height, 100%) - var(--osk-height, 0px));
   display: grid;
   /* The top row is `auto`, so with no bookmark configured the bar isn't rendered
      and the row collapses to nothing. */

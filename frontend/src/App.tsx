@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSettings, useSyncStatus } from './api/hooks'
 import { bookmarkLabel, safeBookmarkUrl } from './components/bookmark'
 import { Screensaver } from './components/Screensaver'
+import { OnScreenKeyboard } from './components/OnScreenKeyboard'
 import { RailClock } from './components/RailClock'
 import { VersionBadge } from './components/VersionBadge'
 import { JarvisPanel, isWall } from './jarvis/JarvisPanel'
@@ -116,6 +117,8 @@ export function App() {
       )}
       <Screensaver />
       {wall && <JarvisPanel />}
+      {/* The wall has no physical keyboard and kiosk Chromium shows no system one. */}
+      {wall && <OnScreenKeyboard />}
     </div>
   )
 }

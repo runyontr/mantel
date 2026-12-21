@@ -1,0 +1,83 @@
+/* The wall's on-screen keyboard (components/OnScreenKeyboard.tsx). Above modals (100),
+   below the screensaver (200) and the voice panel (300). */
+.osk {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 180;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  animation: osk-in 140ms ease-out;
+}
+
+@keyframes osk-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.osk__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.osk__row {
+  display: flex;
+  gap: 8px;
+}
+
+.osk__key {
+  flex-basis: 0;
+  min-width: 0;
+  height: clamp(48px, 7.2vh, 78px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(1.45rem * var(--scale));
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.osk__key:active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(1px);
+}
+
+.osk__key--backspace,
+.osk__key--shift,
+.osk__key--hide {
+  background: var(--bg);
+  font-size: calc(1.6rem * var(--scale));
+}
+
+.osk__key--shift[data-on] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.osk__key--space {
+  font-size: var(--font-md);
+  color: var(--text-dim);
+}
+
+.osk__key--enter {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--font-md);
+  font-weight: 700;
+}

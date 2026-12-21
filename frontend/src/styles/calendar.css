@@ -542,7 +542,7 @@
      to a top edge that has moved off-screen. */
   top: var(--app-offset, 0px);
   bottom: auto;
-  height: var(--app-height, 100%);
+  height: calc(var(--app-height, 100%) - var(--osk-height, 0px));
   background: var(--overlay);
   /* The overlay is what scrolls, not the card. `place-items: center` centred the
      card by pushing its top *above* the overlay when it was too tall to fit --
