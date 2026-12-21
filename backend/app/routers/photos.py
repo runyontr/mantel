@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
@@ -19,6 +19,7 @@ class PhotoOut(BaseModel):
     height: int
     size_bytes: int
     sort_order: int
+    caption: str | None = None
     url: str
 
 
@@ -30,6 +31,7 @@ def _out(photo: Photo) -> PhotoOut:
         height=photo.height,
         size_bytes=photo.size_bytes,
         sort_order=photo.sort_order,
+        caption=photo.caption,
         url=f"/api/photos/{photo.id}/file",
     )
 
@@ -57,11 +59,13 @@ def list_photos(db: Session = Depends(get_db)) -> list[PhotoOut]:
         "Accepts a JPEG, PNG or WebP as multipart form-data under `file`. The image is "
         "re-encoded on the way in, which strips EXIF (including location) and shrinks "
         "anything oversized. Non-images are rejected regardless of their filename or "
-        "declared content type."
+        "declared content type. An optional `caption` (up to 120 characters) is shown "
+        "on the screensaver over the photo."
     ),
 )
 async def upload_photo(
     file: UploadFile = File(description="The image to upload."),
+    caption: str | None = Form(None, max_length=120, description="Text shown over the photo."),
     db: Session = Depends(get_db),
 ) -> PhotoOut:
     raw = await file.read()
@@ -71,7 +75,11 @@ async def upload_photo(
         raise HTTPException(400, str(exc)) from exc
 
     highest = db.scalar(select(func.max(Photo.sort_order)))
-    photo = Photo(**fields, sort_order=0 if highest is None else highest + 1)
+    photo = Photo(
+        **fields,
+        sort_order=0 if highest is None else highest + 1,
+        caption=(caption or "").strip() or None,
+    )
     db.add(photo)
     db.commit()
     return _out(photo)

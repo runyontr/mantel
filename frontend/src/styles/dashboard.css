@@ -66,11 +66,15 @@
 .widget[data-size='medium'] {
   grid-column: span 2;
 }
+.widget[data-size='wide'] {
+  grid-column: span 3;
+}
 .widget[data-size='large'] {
   grid-column: span 4;
 }
 
 @media (max-width: 900px) {
+  .widget[data-size='wide'],
   .widget[data-size='large'] {
     grid-column: span 2;
   }
@@ -78,6 +82,7 @@
 
 @media (max-width: 560px) {
   .widget[data-size='medium'],
+  .widget[data-size='wide'],
   .widget[data-size='large'] {
     grid-column: span 1;
   }
@@ -548,16 +553,153 @@
   gap: 4px;
 }
 
-.schoolday__kidpick {
+.schoolday__top {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.schoolday__top .schoolday__head {
+  width: auto;
+}
+
+.schoolday__kidhead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.schoolday__kidhead .schoolday__progress {
+  margin-left: auto;
+}
+
+.schoolday__parts {
+  display: flex;
   gap: 6px;
 }
 
+.schoolday__parts .chip {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: var(--font-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.schoolday__parts .chip[data-off='true'],
 .schoolday__kidpick .chip[data-off='true'] {
   background: var(--bg-elev);
   color: var(--text-dim);
   border: 1px solid var(--border);
+}
+
+.schoolday__routine {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Checklist items flow into as many columns as the kid's column has room for, so a
+   wide widget is short enough to leave the rest of the dashboard on screen. */
+.schoolday__routine .schoolday__reminders {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+
+/* Each item is as wide as its words, so short ones pack together and none is cut off. */
+.schoolday__routine .listitem {
+  flex: 0 0 auto;
+  border-bottom: none;
+}
+
+.schoolday__routine .listitem__text {
+  white-space: nowrap;
+}
+
+.schoolday__progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.schoolday__reward {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
+  animation: schoolday-pop 0.4s ease-out;
+}
+
+.schoolday__reward-head {
+  font-size: calc(1.15rem * var(--scale));
+  font-weight: 700;
+}
+
+.schoolday__joke {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  color: inherit;
+  font-size: calc(1.05rem * var(--scale));
+  font-weight: 600;
+}
+
+.schoolday__answer {
+  color: var(--accent);
+}
+
+.schoolday__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: calc(1.05rem * var(--scale));
+  line-height: 1.35;
+}
+
+.schoolday__back {
+  align-self: flex-start;
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+  text-decoration: underline;
+}
+
+.schoolday__routine-edit {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+
+.schoolday__hint {
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+  margin: 0;
+}
+
+@keyframes schoolday-pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schoolday__reward { animation: none; }
+}
+
+.schoolday__kidpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* --------------------------- Dinner (Today widget) ------------------------- */
@@ -633,7 +775,6 @@
   border: 2px solid var(--accent);
   border-radius: var(--radius);
   padding: calc(14px * var(--scale));
-  margin-bottom: calc(14px * var(--scale));
 }
 
 .reviewbox__list {
@@ -660,6 +801,14 @@
 .reviewbox__title {
   font-size: var(--font-md);
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reviewbox__match {
+  font-size: var(--font-sm);
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

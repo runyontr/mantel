@@ -5,13 +5,13 @@ import { useEntityMutation } from '../../api/hooks'
 import type { CalendarEvent } from '../../api/types'
 import { EventModal } from '../../components/EventModal'
 import { canDelete } from '../../device'
-import { ReviewBox } from './ReviewBox'
+import { mergeConfig } from './widgetConfig'
 import { WIDGETS } from './widgets'
 
 interface Widget {
   id: number
   widget_type: string
-  size: 'small' | 'medium' | 'large'
+  size: 'small' | 'medium' | 'wide' | 'large'
   position: number
   config: Record<string, unknown>
 }
@@ -23,7 +23,7 @@ interface WidgetType {
   default_size: string
 }
 
-const SIZES: Widget['size'][] = ['small', 'medium', 'large']
+const SIZES: Widget['size'][] = ['small', 'medium', 'wide', 'large']
 
 export function DashboardPage() {
   const [editing, setEditing] = useState(false)
@@ -48,6 +48,17 @@ export function DashboardPage() {
   const patchWidget = useEntityMutation(
     ({ id, ...patch }: { id: number } & Partial<Widget>) =>
       api.patch<Widget>(`/dashboard/widgets/${id}`, patch),
+    ['widgets'],
+  )
+  // Re-reads the widget before saving, so a screen with an old copy changes only what
+  // it touched (see mergeConfig).
+  const saveConfig = useEntityMutation(
+    async ({ w, config }: { w: Widget; config: Record<string, unknown> }) => {
+      const latest = (await api.get<Widget[]>('/dashboard/widgets')).find((x) => x.id === w.id)
+      return api.patch<Widget>(`/dashboard/widgets/${w.id}`, {
+        config: mergeConfig(w.config, config, latest?.config ?? w.config),
+      })
+    },
     ['widgets'],
   )
   const removeWidget = useEntityMutation(
@@ -102,7 +113,6 @@ export function DashboardPage() {
         </div>
       )}
 
-      <ReviewBox />
 
       <div className="dash__grid">
         {widgets.map((w, i) => {
@@ -134,7 +144,7 @@ export function DashboardPage() {
               {def ? (
                 <def.component
                   config={w.config}
-                  onConfigChange={(config) => patchWidget.mutate({ id: w.id, config })}
+                  onConfigChange={(config) => saveConfig.mutate({ w, config })}
                   onOpenEvent={showEvent}
                   onNewEvent={createAt}
                 />

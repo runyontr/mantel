@@ -92,6 +92,20 @@ def test_photos_keep_upload_order(client):
     assert [p["id"] for p in client.get("/api/photos").json()] == ids
 
 
+def test_caption_is_stored_trimmed_and_optional(client):
+    img = make_image()
+    r = client.post(
+        "/api/photos",
+        files={"file": ("m42.png", img, "image/png")},
+        data={"caption": "  Orion Nebula (M42)  "},
+    )
+    assert r.status_code == 201
+    assert r.json()["caption"] == "Orion Nebula (M42)"
+    assert upload(client, make_image(color=(9, 9, 9))).json()["caption"] is None
+    too_long = client.post("/api/photos", files={"file": ("x.png", img, "image/png")}, data={"caption": "x" * 121})
+    assert too_long.status_code in (400, 422)
+
+
 # ------------------------------- rejections ----------------------------------
 
 

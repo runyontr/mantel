@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../../api/client'
 import type { EventDraft } from '../../components/EventModal'
 
 export interface ReviewItem {
@@ -49,4 +51,29 @@ export function reviewDraft(item: ReviewItem): EventDraft {
     end,
     calendarId: item.calendar_id,
   }
+}
+
+/** Pending review items, shared by the Review page and the side-rail badge. */
+export function useReviewItems() {
+  return useQuery({
+    queryKey: ['review'],
+    queryFn: () => api.get<ReviewItem[]>('/review'),
+    refetchInterval: 60_000,
+  })
+}
+
+/** The existing event an item may duplicate, from a reason like
+ *  `might be the same as “Oliver: Ugly Sweaters day”`. */
+export function possibleMatch(reason: string | null): string | null {
+  const m = /might be the same as “([^”]+)”/.exec(reason ?? '')
+  return m ? m[1] : null
+}
+
+/** The rest of the reason, once the possible match is shown on its own. */
+export function otherReasons(reason: string | null): string | null {
+  const rest = (reason ?? '')
+    .split('; ')
+    .filter((r) => !r.startsWith('might be the same as'))
+    .join('; ')
+  return rest || null
 }

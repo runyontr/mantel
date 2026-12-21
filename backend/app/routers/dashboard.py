@@ -8,7 +8,7 @@ from ..schemas import WidgetCreate, WidgetOut, WidgetTypeOut, WidgetUpdate
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
-SIZES = ("small", "medium", "large")
+SIZES = ("small", "medium", "wide", "large")
 
 # The canonical widget catalog. The frontend maps these type keys to components; anything
 # listed here can be added through the API by an external tool or an AI agent.
@@ -85,7 +85,7 @@ WIDGET_TYPES: list[WidgetTypeOut] = [
         name="School day",
         description=(
             "Today's rotation Day, each child's special and lessons, and the day's reminders "
-            "as a tick list. Reads a 'School Day' calendar of all-day 'Day N' events and a "
+            "as a tick list, plus each child's morning and after-school checklist. Reads a 'School Day' calendar of all-day 'Day N' events and a "
             "Reminders calendar whose titles start with a child's name ('Oliver: bring "
             "violin'); reminders with no name are for everyone."
         ),
@@ -95,6 +95,11 @@ WIDGET_TYPES: list[WidgetTypeOut] = [
             "reminders_calendar_id": "Calendar holding the day's reminders",
             "user_ids": "The children, as family member ids; one column each",
             "ticks": "Managed by the widget: reminder ids ticked off today, keyed by date",
+            "routines": (
+                "Daily checklists as {morning, evening} text, one item per line; a trailing "
+                "'(school days)', '(Mon, Fri)' or '(<child> only)' limits an item"
+            ),
+            "routine_ticks": "Managed by the widget: checklist items ticked off today, keyed by date",
         },
     ),
 ]

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useSettings } from './api/hooks'
+import { useSettings, useSyncStatus } from './api/hooks'
 import { bookmarkLabel, safeBookmarkUrl } from './components/bookmark'
 import { Screensaver } from './components/Screensaver'
 import { RailClock } from './components/RailClock'
@@ -8,6 +8,7 @@ import { VersionBadge } from './components/VersionBadge'
 import { JarvisPanel, isWall } from './jarvis/JarvisPanel'
 import { useBurnInShift } from './hooks/useIdle'
 import { useOnline } from './hooks/useOnline'
+import { useReviewItems } from './views/review/review'
 import { useViewportFit } from './hooks/useViewportFit'
 import { applyTheme, isThemeId } from './theme'
 
@@ -24,6 +25,7 @@ const CALENDAR_VIEWS = [
 const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/lists', label: 'Lists' },
+  { to: '/review', label: 'Review' },
   { to: '/settings', label: 'Settings' },
 ]
 
@@ -39,6 +41,10 @@ export function App() {
 
   const shift = useBurnInShift(settings?.burn_in_shift ?? false)
   const online = useOnline()
+  const reviewCount = useReviewItems().data?.length ?? 0
+  // A Google or iCloud sign-in that stopped working leaves the screen quietly showing
+  // old events, so say so where everyone can see it.
+  const reauth = useSyncStatus().data?.accounts_needing_reauth ?? []
 
   // Optional shortcut to somewhere else in the house. No bookmark, no bar --
   // the grid row collapses, so nobody pays vertical space for a feature they
@@ -96,12 +102,18 @@ export function App() {
         {NAV.filter((item) => !(wall && item.to === '/settings')).map((item) => (
           <NavLink key={item.to} to={item.to} className="navbtn">
             <span>{item.label}</span>
+            {item.to === '/review' && reviewCount > 0 && <span className="navbadge">{reviewCount}</span>}
           </NavLink>
         ))}
         <VersionBadge />
         <RailClock use24h={settings?.time_format_24h ?? false} />
       </nav>
       {!online && <div className="offline">Offline — showing the last known schedule</div>}
+      {online && reauth.length > 0 && (
+        <div className="offline offline--reauth" role="alert">
+          Calendar sync stopped for {reauth.map((e) => e.split('@')[0]).join(', ')} — reconnect in Settings
+        </div>
+      )}
       <Screensaver />
       {wall && <JarvisPanel />}
     </div>

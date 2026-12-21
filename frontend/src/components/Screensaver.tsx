@@ -105,9 +105,19 @@ function PhotoSlideshow({
       {next && next.id !== current?.id && (
         <img className="saver__preload" src={next.url} alt="" aria-hidden />
       )}
-      {current && <img key={current.id} className="saver__photo" src={current.url} alt="" />}
+      {current && (
+        <img
+          key={current.id}
+          // A captioned photo (the nightly astro images) is a composed frame, so show all
+          // of it; family snapshots keep filling the screen.
+          className={current.caption ? 'saver__photo saver__photo--whole' : 'saver__photo'}
+          src={current.url}
+          alt=""
+        />
+      )}
       <div className="saver__overlay">
         <ClockOverlay />
+        {current?.caption && <div className="saver__caption">{current.caption}</div>}
       </div>
     </>
   )
@@ -144,10 +154,10 @@ function ClockScreen() {
 function ClockOverlay() {
   const now = useNow(20_000)
   return (
-    <>
+    <div>
       <div className="saver__overlay-time">{format(now, 'h:mm')}</div>
       <div className="saver__overlay-date">{format(now, 'EEEE, MMMM d')}</div>
-    </>
+    </div>
   )
 }
 

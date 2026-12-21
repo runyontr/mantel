@@ -9,14 +9,26 @@ from ..config import get_settings
 
 
 def _fernet() -> Fernet:
-    """Accept any SECRET_KEY string: a real Fernet key is used directly, anything else is
-    hashed into one so self-hosters are never blocked by key formatting."""
-    raw = get_settings().secret_key
+    return Fernet(_fernet_key(get_settings().secret_key))
+
+
+def _fernet_key(raw: str) -> bytes:
+    """Accept any SECRET_KEY string. A 32-byte base64 key is used directly; anything else
+    is hashed into one, so self-hosters are never blocked by key formatting.
+
+    The base64 check is deliberately lenient (standard `+/` as well as URL-safe `-_`,
+    as from `openssl rand -base64 32`). cryptography before 51 accepted those keys in
+    Fernet() itself; 51 rejects them, which silently switched such installs to the hashed
+    key and made every stored token undecryptable. Keep this decoding stable: changing
+    which key a SECRET_KEY maps to locks out every linked account.
+    """
     try:
-        return Fernet(raw.encode())
+        decoded = base64.urlsafe_b64decode(raw.encode())
     except (ValueError, TypeError):
-        digest = hashlib.sha256(raw.encode()).digest()
-        return Fernet(base64.urlsafe_b64encode(digest))
+        decoded = b""
+    if len(decoded) == 32:
+        return base64.urlsafe_b64encode(decoded)
+    return base64.urlsafe_b64encode(hashlib.sha256(raw.encode()).digest())
 
 
 def encrypt(value: str | None) -> str | None:

@@ -5,6 +5,7 @@ import type {
   CalendarEvent,
   CalendarInfo,
   EventInput,
+  SyncStatus,
   User,
   Weather,
 } from './types'
@@ -19,6 +20,15 @@ export function useCalendars() {
 
 export function useSettings() {
   return useQuery({ queryKey: ['settings'], queryFn: () => api.get<AppSettings>('/settings') })
+}
+
+/** Same key as the Settings tabs, so they share one cache entry. */
+export function useSyncStatus() {
+  return useQuery({
+    queryKey: ['sync-status'],
+    queryFn: () => api.get<SyncStatus>('/sync/status'),
+    refetchInterval: 5 * 60_000,
+  })
 }
 
 export function useWeather() {

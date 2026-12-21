@@ -200,7 +200,7 @@ POST /api/dashboard/widgets
 { "widget_type": "upcoming_events", "size": "medium", "config": { "days": 3 } }
 ```
 
-Sizes are `small`, `medium`, `large`. Reorder with `PATCH /api/dashboard/widgets/{id}` and a
+Sizes are `small` (1 of 4 columns), `medium` (2), `wide` (3) and `large` (4). Reorder with `PATCH /api/dashboard/widgets/{id}` and a
 new `position`.
 
 ### 8. Plan dinner
@@ -223,8 +223,10 @@ POST /api/review
   "source_quote": "Retakes next Wed", "source_key": "2026-12-09|kid|picture retake" }
 ```
 
-For automations that find a possible event but aren't sure. It shows on the dashboard in a
-"To review" box with Add (opens the event editor filled in) and Skip. `target_remote_id`
+For automations that find a possible event but aren't sure. It shows on the Review page
+(side rail, with a count badge): Add (opens the event editor filled in), Skip and Skip all.
+A `reason` of the form `might be the same as “<existing title>”` is shown as the possible
+match. `target_remote_id`
 is the provider id of the calendar you meant (a Google calendar id); it is matched to a
 synced calendar here. A pending item with the same `source_key` is not queued twice.
 

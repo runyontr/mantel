@@ -4,7 +4,7 @@ def test_widget_types_are_discoverable(client):
     assert {"upcoming_events", "today_agenda", "clock", "mini_month", "note"} <= keys
     for t in types:
         assert t["name"] and t["description"], "an agent needs to know what each widget does"
-        assert t["default_size"] in ("small", "medium", "large")
+        assert t["default_size"] in ("small", "medium", "wide", "large")
 
 
 def test_dashboard_starts_empty(client):

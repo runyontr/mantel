@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reviewDraft, type ReviewItem } from './review'
+import { otherReasons, possibleMatch, reviewDraft, type ReviewItem } from './review'
 
 const base: ReviewItem = {
   id: 1, status: 'pending', title: 'Picture retake', day: '2026-12-09', end_day: null, all_day: true,
@@ -25,5 +25,18 @@ describe('reviewDraft', () => {
 
   it('multi-day all-day items end on their last day', () => {
     expect(reviewDraft({ ...base, end_day: '2026-12-11' }).end.getDate()).toBe(11)
+  })
+})
+
+describe('possibleMatch', () => {
+  it('pulls the existing title out of the reason', () => {
+    const reason = 'not sure (60%); might be the same as “Oliver: Ugly Sweaters day”'
+    expect(possibleMatch(reason)).toBe('Oliver: Ugly Sweaters day')
+    expect(otherReasons(reason)).toBe('not sure (60%)')
+  })
+
+  it('is null when there is no match', () => {
+    expect(possibleMatch('not sure (60%)')).toBeNull()
+    expect(otherReasons('might be the same as “X”')).toBeNull()
   })
 })

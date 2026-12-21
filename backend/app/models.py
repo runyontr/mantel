@@ -244,6 +244,8 @@ class Photo(TimestampMixin, Base):
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # Optional text shown on the screensaver, e.g. what an astrophoto shows.
+    caption: Mapped[str | None] = mapped_column(String(120))
 
 
 class ShoppingList(TimestampMixin, Base):

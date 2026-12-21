@@ -17,20 +17,27 @@ RUN npm run build
 # Digest-pinned so an amd64 and an arm64 build of the same tag can never drift onto
 # different upstream images.
 FROM python:3.12-slim@sha256:57cd7c3a7a273101a6485ba99423ee568157882804b1124b4dd04266317710de AS runtime
-ARG APP_VERSION=dev
-ARG BUILD_TIME=""
-
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    APP_VERSION=$APP_VERSION \
-    BUILD_TIME=$BUILD_TIME \
     DATABASE_URL=sqlite:////data/family.db
 
 WORKDIR /app
 
+# Dependencies first, from exact pins, so they are cached across code changes and a
+# rebuild never upgrades a library on its own. See backend/requirements.lock.
+COPY backend/requirements.lock /app/requirements.lock
+RUN pip install --no-cache-dir -r requirements.lock
+
 COPY backend/pyproject.toml /app/pyproject.toml
 COPY backend/app /app/app
-RUN pip install --no-cache-dir . && mkdir -p /data
+RUN pip install --no-cache-dir --no-deps . && mkdir -p /data
+
+# Declared after the installs: BUILD_TIME changes every deploy and would otherwise
+# invalidate the cached pip layers.
+ARG APP_VERSION=dev
+ARG BUILD_TIME=""
+ENV APP_VERSION=$APP_VERSION \
+    BUILD_TIME=$BUILD_TIME
 
 COPY --from=frontend /build/dist /app/static
 COPY docs /app/docs

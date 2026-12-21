@@ -12,6 +12,7 @@ import './styles/jarvis.css'
 import { CalendarPage } from './views/calendar/CalendarPage'
 import { DashboardPage } from './views/dashboard/DashboardPage'
 import { ListsPage } from './views/lists/ListsPage'
+import { ReviewPage } from './views/review/ReviewPage'
 import { SettingsPage } from './views/settings/SettingsPage'
 import { isWall } from './device'
 
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
       { path: 'calendar/:view', element: <CalendarPage /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'lists', element: <ListsPage /> },
+      { path: 'review', element: <ReviewPage /> },
       // The wall never opens Settings (see device.ts); configure from a phone or computer.
       { path: 'settings', element: isWall() ? <Navigate to="/dashboard" replace /> : <SettingsPage /> },
       // The API guide used to be its own page. Keep old bookmarks and kiosk

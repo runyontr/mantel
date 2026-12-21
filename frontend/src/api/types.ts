@@ -99,6 +99,7 @@ export interface Photo {
   height: number
   size_bytes: number
   sort_order: number
+  caption?: string | null
   url: string
 }
 
