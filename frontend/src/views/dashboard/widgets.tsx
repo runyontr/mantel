@@ -304,6 +304,22 @@ function ListWidget({ config }: WidgetProps) {
     ["lists"],
   );
 
+  // "Hey Jarvis, cross off vacuum sim" arrives from the voice panel, as it does for the
+  // school-day reminders. Only ticks (never unticks), and only when exactly one unticked
+  // item matches every word said: "vacuum" alone matches three and ticks nothing.
+  const onSpokenTick = useRef<(said: string) => void>(() => {});
+  onSpokenTick.current = (said: string) => {
+    if (!list) return;
+    const open = list.items.filter((i) => !i.checked).map((i) => ({ id: i.id, label: i.text }));
+    const id = matchReminder(open, said);
+    if (id !== null) toggle.mutate({ id, checked: true });
+  };
+  useEffect(() => {
+    const handler = (e: Event) => onSpokenTick.current((e as CustomEvent<string>).detail);
+    window.addEventListener("jarvis:tick", handler);
+    return () => window.removeEventListener("jarvis:tick", handler);
+  }, []);
+
   if (!list) {
     return (
       <>

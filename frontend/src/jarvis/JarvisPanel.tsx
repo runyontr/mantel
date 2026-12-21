@@ -56,6 +56,8 @@ export function JarvisPanel() {
       if (event.type === 'listening') window.dispatchEvent(new Event('pointerdown'))
       if (event.type !== 'reply') return
       if (event.kind === 'saved') void qc.invalidateQueries({ queryKey: ['events'] })
+      // "Add milk to the grocery list" saves straight away and comes back as an answer.
+      if (event.kind === 'answer') void qc.invalidateQueries({ queryKey: ['lists'] })
       if (event.kind !== 'command') return
       const route = commandRoute(event)
       if (route) navigate(route)
