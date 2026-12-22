@@ -8,7 +8,7 @@
 
 export type Key =
   | { kind: 'char'; value: string; width?: number }
-  | { kind: 'backspace' | 'shift' | 'space' | 'enter' | 'hide'; width?: number }
+  | { kind: 'backspace' | 'shift' | 'space' | 'enter' | 'hide' | 'mic'; width?: number }
 
 const chars = (s: string): Key[] => [...s].map((value) => ({ kind: 'char', value }))
 
@@ -19,7 +19,8 @@ export const ROWS: Key[][] = [
   [...chars('qwertyuiop'), { kind: 'char', value: '-', width: 1.5 }],
   [...chars("asdfghjkl'"), { kind: 'enter', width: 1.5 }],
   [{ kind: 'shift', width: 1.5 }, ...chars('zxcvbnm,.?')],
-  [...chars('@/&'), { kind: 'space', width: 5 }, ...chars(':!'), { kind: 'hide', width: 1.5 }],
+  // The mic types by voice (dictation.ts).
+  [...chars('@/&'), { kind: 'mic' }, { kind: 'space', width: 4 }, ...chars(':!'), { kind: 'hide', width: 1.5 }],
 ]
 
 /** Input types that take typed text. Date and time pickers bring their own UI. */

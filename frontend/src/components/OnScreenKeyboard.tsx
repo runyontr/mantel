@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ROWS, backspace, charFor, shouldCapitalize, typableField, typeText, type Edit, type Key } from './osk'
+import { dictate, insertDictation, type Recording } from './dictation'
 
 /**
  * A keyboard for the kitchen wall. It slides up whenever a text box is focused -- the
@@ -14,6 +15,9 @@ import { ROWS, backspace, charFor, shouldCapitalize, typableField, typeText, typ
  * Keys never take focus: pointerdown is cancelled, so the text box keeps its caret and the
  * keys edit it in place through the same "input" event real typing fires, which is what
  * React's onChange listens to.
+ *
+ * The mic key types by voice: it listens until the speaker stops, Jarvis transcribes, and
+ * the words go in at the caret (dictation.ts).
  */
 
 type Field = HTMLInputElement | HTMLTextAreaElement
@@ -75,6 +79,7 @@ const LABELS: Record<Exclude<Key['kind'], 'char'>, string> = {
   space: 'space',
   enter: 'Enter',
   hide: '⌄',
+  mic: '🎤',
 }
 
 const NAMES: Record<Exclude<Key['kind'], 'char'>, string> = {
@@ -83,6 +88,19 @@ const NAMES: Record<Exclude<Key['kind'], 'char'>, string> = {
   space: 'Space',
   enter: 'Enter',
   hide: 'Hide keyboard',
+  mic: 'Type by voice',
+}
+
+/** What the mic is doing, shown in a line above the keys. */
+type Voice =
+  | { state: 'off' }
+  | { state: 'waiting' | 'speaking' | 'writing' }
+  | { state: 'said'; message: string }
+
+const VOICE_TEXT: Record<'waiting' | 'speaking' | 'writing', string> = {
+  waiting: 'Listening… say what to type',
+  speaking: 'Listening… tap 🎤 when you’re done',
+  writing: 'Writing it down…',
 }
 
 export function OnScreenKeyboard() {
@@ -92,6 +110,52 @@ export function OnScreenKeyboard() {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   const panel = useRef<HTMLDivElement>(null)
   const repeat = useRef<{ delay?: number; every?: number }>({})
+  const [voice, setVoice] = useState<Voice>({ state: 'off' })
+  const recording = useRef<Recording | null>(null)
+  const voiceNote = useRef(0)
+
+  function stopListening() {
+    recording.current?.cancel()
+    recording.current = null
+  }
+
+  function say(message: string) {
+    setVoice({ state: 'said', message })
+    window.clearTimeout(voiceNote.current)
+    voiceNote.current = window.setTimeout(() => setVoice({ state: 'off' }), 3000)
+  }
+
+  function listen(target: Field) {
+    if (recording.current) {
+      // A second tap means "that's all": transcribe what was said so far.
+      recording.current.stop()
+      return
+    }
+    window.clearTimeout(voiceNote.current)
+    setVoice({ state: 'waiting' })
+    const rec = dictate((heard) => {
+      if (recording.current !== rec) return
+      if (heard === 'waiting' || heard === 'speaking') setVoice({ state: heard })
+      else setVoice({ state: 'writing' })
+    })
+    recording.current = rec
+    rec.text
+      .then((text) => {
+        if (recording.current !== rec) return // cancelled: the field changed or the keyboard hid
+        if (!text.trim()) return say('Didn’t catch that — tap 🎤 to try again')
+        if (target.isConnected) {
+          writeEdit(target, insertDictation(readEdit(target), text, target instanceof HTMLTextAreaElement))
+          bump()
+        }
+        setVoice({ state: 'off' })
+      })
+      .catch(() => {
+        if (recording.current === rec) say('Voice typing isn’t working right now')
+      })
+      .finally(() => {
+        if (recording.current === rec) recording.current = null
+      })
+  }
 
   // Follow focus. A field losing focus to another field fires focusout then focusin, so
   // decide on the next tick from whatever ends up focused.
@@ -124,6 +188,8 @@ export function OnScreenKeyboard() {
       field.removeEventListener('input', onInput)
       field.removeEventListener('select', onInput)
       window.clearInterval(t)
+      stopListening()
+      setVoice({ state: 'off' })
     }
   }, [field])
 
@@ -153,7 +219,14 @@ export function OnScreenKeyboard() {
     repeat.current = {}
   }
 
-  useEffect(() => () => stopRepeat(), [])
+  useEffect(
+    () => () => {
+      stopRepeat()
+      stopListening()
+      window.clearTimeout(voiceNote.current)
+    },
+    [],
+  )
 
   if (!field) return null
 
@@ -162,7 +235,12 @@ export function OnScreenKeyboard() {
 
   const press = (key: Key) => {
     if (!field.isConnected) return
+    if (key.kind === 'mic') {
+      listen(field)
+      return
+    }
     if (key.kind === 'hide') {
+      stopListening()
       field.blur()
       setField(null)
       return
@@ -208,6 +286,11 @@ export function OnScreenKeyboard() {
       onPointerCancel={stopRepeat}
       onPointerLeave={stopRepeat}
     >
+      {voice.state !== 'off' && (
+        <div className="osk__voice" role="status" data-state={voice.state}>
+          {voice.state === 'said' ? voice.message : VOICE_TEXT[voice.state]}
+        </div>
+      )}
       <div className="osk__rows">
         {ROWS.map((row, r) => (
           <div className="osk__row" key={r}>
@@ -219,7 +302,12 @@ export function OnScreenKeyboard() {
                   type="button"
                   tabIndex={-1}
                   className={`osk__key osk__key--${key.kind}`}
-                  data-on={key.kind === 'shift' && upper ? '' : undefined}
+                  data-on={
+                    (key.kind === 'shift' && upper) ||
+                    (key.kind === 'mic' && (voice.state === 'waiting' || voice.state === 'speaking'))
+                      ? ''
+                      : undefined
+                  }
                   style={{ flexGrow: key.width ?? 1 }}
                   aria-label={key.kind === 'char' ? label : NAMES[key.kind]}
                   onPointerDown={down(key)}

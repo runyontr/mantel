@@ -81,3 +81,41 @@
   font-size: var(--font-md);
   font-weight: 700;
 }
+
+/* Voice typing. The status floats above the keys so it never changes --osk-height. */
+.osk__key--mic {
+  font-size: calc(1.4rem * var(--scale));
+}
+
+.osk__key--mic[data-on] {
+  background: var(--accent);
+  border-color: var(--accent);
+  animation: osk-mic 1.2s ease-in-out infinite;
+}
+
+@keyframes osk-mic {
+  50% { box-shadow: 0 0 0 8px var(--accent-soft); }
+}
+
+.osk__voice {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  font-size: var(--font-md);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.osk__voice[data-state='said'] {
+  color: var(--text-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osk__key--mic[data-on] { animation: none; }
+}
