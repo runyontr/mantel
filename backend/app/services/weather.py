@@ -17,6 +17,7 @@ panel never shows an error and never disappears.
 import json
 import logging
 import re
+from collections import Counter
 from datetime import datetime
 from typing import Any
 
@@ -186,6 +187,9 @@ def _nws(session: Session, lat: float, lon: float, units: str) -> dict:
     raw_hourly, hourly_stale = fetch(session, f"nws_hourly:{point}", hourly_url, FORECAST_TTL)
 
     days = _remember_todays_high(session, _nws_days(raw_daily, units), units)
+    daytime = _daytime_conditions(raw_hourly)
+    for day in days:
+        day["day_short"] = daytime.get(day["date"])
     current, hours = _nws_current(raw_hourly, units)
     alerts = _nws_alerts(session, zone) if zone else []
 
@@ -234,6 +238,50 @@ def _nws_days(raw: str | None, units: str) -> list[dict]:
             entry["short"] = entry["short"] or p.get("shortForecast")
 
     return [days[d] for d in order[:7]]
+
+
+DAYTIME_HOURS = range(8, 18)  # 8 AM up to 6 PM, local to the forecast point
+MIN_DAYTIME_HOURS = 4
+
+
+def _daytime_conditions(raw: str | None) -> dict[str, str]:
+    """The most common hourly condition between 8 AM and 6 PM, for each date.
+
+    A daily NWS period covers 6 AM-6 PM, so its text can be "Rain And Snow Likely
+    then Partly Sunny" for an hour of mix before dawn and a sunny day after it. An
+    icon picked from that text shows snow all day. Google shows how the daytime
+    looks instead, and the house reads both, so the strip's icon follows the hours.
+
+    Today may have only an hour or two of daytime left; that is still the right
+    answer for today. A later date the feed cuts off partway through is left out,
+    and the strip falls back to the daily text for it. Ties go to the earlier hour.
+    """
+    if not raw:
+        return {}
+    try:
+        periods = json.loads(raw)["properties"]["periods"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return {}
+
+    by_date: dict[str, list[str]] = {}
+    first_date = None
+    for p in periods:
+        try:
+            start = datetime.fromisoformat(p["startTime"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        date = start.date().isoformat()
+        first_date = first_date or date
+        short = p.get("shortForecast")
+        if short and start.hour in DAYTIME_HOURS:
+            by_date.setdefault(date, []).append(short)
+
+    result = {}
+    for date, shorts in by_date.items():
+        if date != first_date and len(shorts) < MIN_DAYTIME_HOURS:
+            continue
+        result[date] = Counter(shorts).most_common(1)[0][0]
+    return result
 
 
 def _nws_current(raw: str | None, units: str) -> tuple[dict | None, list[dict]]:

@@ -212,6 +212,9 @@ def test_nws_forecast(client, db, nws):
     assert body["days"][0]["low"] == 76
     assert body["days"][0]["pop"] == 60, "the day takes the higher of its two periods"
     assert body["days"][1]["high"] == 93
+    # The one hourly period is 2 PM today, so today's icon follows it; tomorrow has no hours.
+    assert body["days"][0]["day_short"] == "Chance showers"
+    assert body["days"][1]["day_short"] is None
 
 
 def test_nws_alerts_surface(client, db, nws):
@@ -543,3 +546,52 @@ def test_carried_high_does_not_leak_into_another_day(client, db, nws):
     body = client.get("/api/weather").json()
     assert body["days"][0]["date"] == "2026-08-05"
     assert body["days"][0]["high"] is None
+
+
+# ------------------------- daytime icon conditions ---------------------------
+
+
+def _hourly(*hours: tuple[str, str]) -> str:
+    return json.dumps(
+        {
+            "properties": {
+                "periods": [
+                    {"startTime": f"{start}:00-05:00", "shortForecast": short}
+                    for start, short in hours
+                ]
+            }
+        }
+    )
+
+
+def test_a_dawn_mix_does_not_make_a_sunny_day_snowy():
+    # Doylestown, Christmas 2026: rain turns to a mix before dawn, then sun all day.
+    # The daily text says "Rain And Snow Likely then Partly Sunny"; Google shows Clear.
+    hours = [("2026-12-25T%02d:00" % h, "Rain And Snow Likely") for h in range(3, 8)]
+    hours += [("2026-12-25T%02d:00" % h, "Partly Sunny") for h in range(8, 14)]
+    hours += [("2026-12-25T%02d:00" % h, "Mostly Sunny") for h in range(14, 18)]
+    hours = [("2026-12-24T23:00", "Light Rain")] + hours
+    assert weather_service._daytime_conditions(_hourly(*hours)) == {
+        "2026-12-25": "Partly Sunny"
+    }
+
+
+def test_a_rainy_afternoon_still_shows_rain():
+    hours = [("2026-12-23T%02d:00" % h, "Partly Sunny") for h in range(8, 12)]
+    hours += [("2026-12-23T%02d:00" % h, "Light Rain") for h in range(12, 18)]
+    assert weather_service._daytime_conditions(_hourly(*hours)) == {"2026-12-23": "Light Rain"}
+
+
+def test_today_counts_whatever_daytime_is_left_but_a_cut_off_day_does_not():
+    hours = [("2026-12-21T16:00", "Sunny"), ("2026-12-21T17:00", "Sunny")]
+    hours += [("2026-12-22T%02d:00" % h, "Cloudy") for h in range(8, 18)]
+    hours += [("2026-12-23T08:00", "Snow"), ("2026-12-23T09:00", "Snow")]
+    assert weather_service._daytime_conditions(_hourly(*hours)) == {
+        "2026-12-21": "Sunny",
+        "2026-12-22": "Cloudy",
+    }
+
+
+@pytest.mark.parametrize("raw", [None, "", "not json", "{}", '{"properties": {"periods": [{}]}}'])
+def test_daytime_conditions_never_raise(raw):
+    assert weather_service._daytime_conditions(raw) == {}

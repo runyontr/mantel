@@ -474,7 +474,9 @@ function Weather({ config }: WidgetProps) {
             <div className="wx__dayname">
               {i === 0 ? "Today" : dayLabel(d.date)}
             </div>
-            <div className="wx__dayicon">{weatherIcon(d.short)}</div>
+            {/* The daytime hours, not the daily text: "Rain And Snow Likely then Partly
+                Sunny" is a sunny day after a little mix before dawn. */}
+            <div className="wx__dayicon">{weatherIcon(d.day_short ?? d.short)}</div>
             <div className="wx__dayhigh">{d.high ?? "–"}°</div>
             <div className="wx__daylow">{d.low ?? "–"}°</div>
             {d.pop > 20 && <div className="wx__daypop">{d.pop}%</div>}

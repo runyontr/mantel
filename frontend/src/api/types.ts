@@ -109,6 +109,8 @@ export interface WeatherDay {
   low: number | null
   pop: number
   short: string | null
+  /** NWS only: the most common condition from 8 AM to 6 PM, which the day icon follows. */
+  day_short?: string | null
 }
 
 export interface Weather {
