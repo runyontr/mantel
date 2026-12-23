@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchReminder, parseSchoolDay, splitReminder, tickedOn, toggleTick } from './schoolDay'
+import { matchReminder, nextSchoolDay, parseSchoolDay, reminderIcon, splitReminder, tickedOn, toggleTick } from './schoolDay'
 
 describe('parseSchoolDay', () => {
   it('reads the structured description when there is one', () => {
@@ -100,5 +100,52 @@ describe('matchReminder', () => {
     expect(matchReminder(items, 'library books')).toBeNull()
     expect(matchReminder(items, 'homework')).toBeNull()
     expect(matchReminder(items, 'the')).toBeNull()
+  })
+})
+
+describe('nextSchoolDay', () => {
+  const ev = (date: string, title: string) => ({ start_at: `${date}T00:00:00Z`, title, description: null })
+  const events = [
+    ev('2026-12-22', 'Day 5 · Charlie: Quest 10:00 · Audrey: Library 10:45, Chorus 8:15'),
+    ev('2026-12-23', 'Day 1 · Charlie: Art 10:00, Violin 10:45 · Audrey: Art 2:55'),
+    ev('2027-01-04', 'Day 2 · Charlie: Library 10:00 · Audrey: Gym 10:45'),
+  ]
+
+  it("finds tomorrow's school day, not today's", () => {
+    const next = nextSchoolDay(events, '2026-12-22')
+    expect(next?.date).toBe('2026-12-23')
+    expect(next?.label).toBe('Tomorrow')
+    expect(next?.school.day).toBe(1)
+    expect(next?.school.kids.charlie).toEqual({
+      special: 'Art 10:00',
+      lessons: [{ name: 'Violin', time: '10:45' }],
+    })
+  })
+
+  it('skips a weekend and names the weekday', () => {
+    const fri = [ev('2027-01-08', 'Day 1 · Charlie: Art'), ev('2027-01-11', 'Day 2 · Charlie: Library')]
+    const next = nextSchoolDay(fri, '2027-01-08')
+    expect(next?.date).toBe('2027-01-11')
+    expect(next?.label).toBe('Mon')
+  })
+
+  it('is empty over a long break, and when nothing is scheduled', () => {
+    expect(nextSchoolDay(events, '2026-12-23')).toBeNull() // back Jan 4, 12 days away
+    expect(nextSchoolDay([], '2026-12-22')).toBeNull()
+  })
+
+  it('ignores events that are not school days, and order does not matter', () => {
+    const mixed = [ev('2026-12-24', 'Day 2 · Charlie: Gym'), ev('2026-12-23', 'Pajama day')]
+    expect(nextSchoolDay(mixed, '2026-12-22')?.date).toBe('2026-12-24')
+  })
+})
+
+describe('reminderIcon', () => {
+  it('marks clothes with a shirt and everything else with a backpack', () => {
+    expect(reminderIcon('Holiday Jammies: wear holiday PJs')).toBe('👕')
+    expect(reminderIcon('Wear orange')).toBe('👕')
+    expect(reminderIcon('Pajama day')).toBe('👕')
+    expect(reminderIcon('Return Winter Break Reading Bingo sheet')).toBe('🎒')
+    expect(reminderIcon('Bring a snack')).toBe('🎒')
   })
 })

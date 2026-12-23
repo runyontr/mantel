@@ -825,3 +825,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The next school day under each child (SchoolDayWidget's TomorrowLine): quieter than
+   today's line above it, so today still reads first. */
+.schoolday__tomorrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--text-dim);
+  font-size: calc(0.95rem * var(--scale));
+}
+
+.schoolday__tomorrow .schoolday__special {
+  font-size: inherit;
+}
+
+.schoolday__tomorrowlabel {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-weight: 700;
+}

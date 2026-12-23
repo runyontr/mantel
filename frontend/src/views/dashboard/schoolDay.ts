@@ -89,6 +89,53 @@ function splitOnce(s: string, sep: string): [string, string | undefined] {
   return i < 0 ? [s, undefined] : [s.slice(0, i), s.slice(i + 1)]
 }
 
+export interface UpcomingSchoolDay {
+  /** YYYY-MM-DD, the date of the all-day School Day event. */
+  date: string
+  /** "Tomorrow", or the weekday when a weekend or a day off comes first ("Mon"). */
+  label: string
+  school: SchoolDay
+}
+
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function dayNumber(date: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return Date.UTC(y, m - 1, d) / 86_400_000
+}
+
+/**
+ * The next school day after today, for "what's tomorrow" the evening before (or all
+ * weekend). Only a few days ahead: Friday finds Monday, but the last day before winter
+ * break finds nothing, and the widget's own "Next: Day 2 on Mon" covers the gap.
+ * All-day events are UTC-midnight dates, so the date is the first ten characters.
+ */
+export function nextSchoolDay(
+  events: Pick<CalendarEvent, 'start_at' | 'title' | 'description'>[],
+  todayKey: string,
+  maxDays = 4,
+): UpcomingSchoolDay | null {
+  const today = dayNumber(todayKey)
+  const upcoming = events
+    .map((e) => ({ date: e.start_at.slice(0, 10), school: parseSchoolDay(e) }))
+    .filter((e): e is { date: string; school: SchoolDay } => {
+      const ahead = dayNumber(e.date) - today
+      return e.school !== null && ahead >= 1 && ahead <= maxDays
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+  if (!upcoming) return null
+  const ahead = dayNumber(upcoming.date) - today
+  const weekday = WEEKDAY[new Date(dayNumber(upcoming.date) * 86_400_000).getUTCDay()]
+  return { ...upcoming, label: ahead === 1 ? 'Tomorrow' : weekday }
+}
+
+/** Something to wear gets a shirt, anything else (a form, a snack, books) a backpack. */
+export function reminderIcon(text: string): string {
+  return /\b(wear|dress|shirt|jersey|pj|pjs|pajama|pajamas|jammies|hat|socks|costume|outfit|colou?rs?)\b/i.test(text)
+    ? '👕'
+    : '🎒'
+}
+
 const EVERYONE = new Set(['both', 'everyone', 'all', 'family'])
 
 /**

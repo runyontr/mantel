@@ -25,10 +25,13 @@ import { byStart, notOver, whenLabel } from "./when";
 import {
   localDateKey,
   matchReminder,
+  nextSchoolDay,
   parseSchoolDay,
+  reminderIcon,
   splitReminder,
   tickedOn,
   toggleTick,
+  type KidDay,
 } from "./schoolDay";
 import { FACTS, JOKES } from "./rewards";
 import {
@@ -647,10 +650,11 @@ function SchoolDayWidget({ config, onConfigChange }: WidgetProps) {
     today,
     addDays(today, 21),
   );
+  // Out to the next school day too, for the "Tomorrow" line (a Friday looks at Monday).
   const { data: reminderEvents = [] } = useCalendarEvents(
     [remindersId],
     today,
-    addDays(today, 1),
+    addDays(today, 6),
   );
 
   const kids = users.filter((u) => kidIds.includes(u.id));
@@ -864,6 +868,17 @@ function SchoolDayWidget({ config, onConfigChange }: WidgetProps) {
 
   const everyone = reminders.filter((r) => r.kid === null);
 
+  // The next school day's special, lessons and what to wear, shown all day so the
+  // night before (or the weekend) is when the violin and the orange shirt come up.
+  const upcoming = nextSchoolDay(schoolEvents, todayKey);
+  const upcomingReminders = upcoming
+    ? reminderEvents
+        .filter((e) => utcDay(e) === upcoming.date)
+        .map((e) => splitReminder(e.title, kids.map((k) => k.name)))
+    : [];
+  const upcomingFor = (kid: string | null) =>
+    upcomingReminders.filter((r) => r.kid === kid).map((r) => r.text);
+
   return (
     <div className="schoolday">
       <div className="schoolday__top">
@@ -945,6 +960,13 @@ function SchoolDayWidget({ config, onConfigChange }: WidgetProps) {
                     </span>
                   )}
                 </div>
+                {upcoming && (
+                  <TomorrowLine
+                    label={upcoming.label}
+                    info={upcoming.school.kids[k.name.toLowerCase()]}
+                    reminders={upcomingFor(k.name)}
+                  />
+                )}
                 <RoutineBlock
                   kidId={k.id}
                   kidIndex={kids.indexOf(k)}
@@ -970,6 +992,41 @@ function SchoolDayWidget({ config, onConfigChange }: WidgetProps) {
           <ReminderList items={everyone} />
         </div>
       )}
+
+      {upcoming && upcomingFor(null).length > 0 && (
+        <TomorrowLine label={`${upcoming.label} · everyone`} reminders={upcomingFor(null)} />
+      )}
+    </div>
+  );
+}
+
+/** The next school day for one child: special, lessons with times, and what to wear or
+ *  bring. Read-only: the boxes to tick appear on the day itself. */
+function TomorrowLine({
+  label,
+  info,
+  reminders,
+}: {
+  label: string;
+  info?: KidDay;
+  reminders: string[];
+}) {
+  if (!info?.special && !info?.lessons.length && reminders.length === 0) return null;
+  return (
+    <div className="schoolday__tomorrow">
+      <span className="schoolday__tomorrowlabel">{label}</span>
+      {info?.special && <span className="schoolday__special">{info.special}</span>}
+      {info?.lessons.map((l) => (
+        <span key={l.name + l.time} className="schoolday__lesson">
+          {lessonIcon(l.name)} {l.name}
+          {l.time && <span className="schoolday__time"> {l.time}</span>}
+        </span>
+      ))}
+      {reminders.map((r) => (
+        <span key={r} className="schoolday__tomorrowreminder">
+          {reminderIcon(r)} {r}
+        </span>
+      ))}
     </div>
   );
 }
