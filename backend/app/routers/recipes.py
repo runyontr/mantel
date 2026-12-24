@@ -174,7 +174,7 @@ def add_recipe(
         if url:
             row, created, needs_fetch = recipe_service.save_link(db, url)
             if needs_fetch:
-                background.add_task(recipe_service.ingest, row.id)
+                background.add_task(recipe_service.ingest_in_background, row.id)
         elif payload.title and ingredients and steps:
             row, created = recipe_service.save_typed(
                 db,
@@ -194,6 +194,9 @@ def add_recipe(
     if payload.show_now:
         # The page is fetched after the response, so the wall never waits for the site.
         recipe_service.show_on_wall(db, out.id)
+    # FastAPI only closes this after the background fetch, which would keep a connection from
+    # the small pool for as long as the site takes.
+    db.close()
     return out
 
 

@@ -4,6 +4,7 @@ site is an httpx.MockTransport, or a fake httpcore backend where the connection 
 what is being checked."""
 
 import gzip
+import ipaddress
 import socket
 import threading
 import time
@@ -76,7 +77,18 @@ PRIVATE = [
     "::ffff:100.64.0.1",
     "::192.168.1.10",
     "64:ff9b::192.168.1.10",
+    "2002:c0a8:10a::1",  # 6to4 around 192.168.1.10
+    "64:ff9b:1::c0a8:10a",
+    "fec0::1",
 ]
+
+
+@pytest.mark.parametrize("address", ["2002:c0a8:10a::1", "64:ff9b:1::c0a8:10a", "fec0::1"])
+def test_some_ranges_are_refused_whatever_this_python_calls_them(monkeypatch, address):
+    monkeypatch.setattr(ipaddress.IPv6Address, "is_global", True)
+    check_url(f"http://[{PUBLIC_V6}]/")
+    with pytest.raises(FetchRefused):
+        check_url(f"http://[{address}]/")
 
 
 @pytest.mark.parametrize("address", PRIVATE)
@@ -337,6 +349,26 @@ def test_slowly_dripped_headers_are_cut_off_at_the_deadline(dns, monkeypatch):
         stop.set()
         failsafe.cancel()
         ends[0].close()
+
+
+def test_a_name_server_that_never_answers_is_given_up_on(monkeypatch):
+    monkeypatch.setattr(safe_fetch, "TOTAL_SECONDS", 0.2)
+    stop = threading.Event()
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: stop.wait(5) and [])
+    start = time.monotonic()
+    try:
+        with pytest.raises(FetchFailed, match="too long"):
+            get("https://example.com/", site())
+        assert time.monotonic() - start < 2
+    finally:
+        stop.set()
+
+
+def test_no_name_is_looked_up_once_the_time_is_over(dns, monkeypatch):
+    monkeypatch.setattr(safe_fetch, "TOTAL_SECONDS", 0)
+    with pytest.raises(FetchFailed, match="too long"):
+        get("https://example.com/", site())
+    assert dns.lookups == []
 
 
 # ----------------------------------- failures -----------------------------------

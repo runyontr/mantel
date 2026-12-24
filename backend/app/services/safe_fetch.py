@@ -16,6 +16,7 @@ The rules, all of them applied again to every redirect:
 """
 
 import ipaddress
+import queue
 import socket
 import threading
 import time
@@ -37,6 +38,12 @@ _REDIRECTS = {301, 302, 303, 307, 308}
 _TAILNET = (
     ipaddress.ip_network("100.64.0.0/10"),
     ipaddress.ip_network("fd7a:115c:a1e0::/48"),
+)
+# Named for the same reason: some Python versions call these public.
+_NOT_PUBLIC = (
+    ipaddress.ip_network("2002::/16"),  # 6to4: carries an IPv4 address, private ones included
+    ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 inside one network
+    ipaddress.ip_network("fec0::/10"),  # the old site-local range
 )
 # IPv6 ranges that carry an IPv4 address in the low 32 bits. `is_global` calls both public
 # whatever is inside, so 64:ff9b::10.0.0.1 would reach the LAN through a NAT64 gateway.
@@ -78,7 +85,8 @@ def _unwrap(address: Address) -> Address:
 
 def _is_public(address: Address) -> bool:
     address = _unwrap(address)
-    if any(address.version == net.version and address in net for net in _TAILNET):
+    refused = (*_TAILNET, *_NOT_PUBLIC)
+    if any(address.version == net.version and address in net for net in refused):
         return False
     return address.is_global and not address.is_multicast
 
@@ -109,11 +117,35 @@ def check_url(url: str) -> httpx.URL:
     return parsed
 
 
-def _public_addresses(url: httpx.URL) -> list[str]:
+def _look_up(host: str, port: int, deadline: float) -> list:
+    """getaddrinfo, which takes no timeout, given up on at the deadline. A lookup that is
+    stuck keeps its thread until the system resolver gives up; nothing waits for it."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise FetchFailed(_TOO_SLOW)
+    outcome: queue.SimpleQueue = queue.SimpleQueue()
+
+    def look_up():
+        try:
+            outcome.put(socket.getaddrinfo(host, port, type=socket.SOCK_STREAM))
+        except Exception as exc:  # noqa: BLE001 -- raised again in the caller's thread
+            outcome.put(exc)
+
+    threading.Thread(target=look_up, name="recipe-dns", daemon=True).start()
+    try:
+        result = outcome.get(timeout=remaining)
+    except queue.Empty:
+        raise FetchFailed(_TOO_SLOW) from None
+    if isinstance(result, Exception):
+        raise result
+    return result
+
+
+def _public_addresses(url: httpx.URL, deadline: float) -> list[str]:
     host = url.raw_host.decode("ascii")
     port = url.port or (443 if url.scheme == "https" else 80)
     try:
-        answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        answers = _look_up(host, port, deadline)
         found = [ipaddress.ip_address(sockaddr[0]) for *_, sockaddr in answers]
     except (OSError, ValueError) as exc:  # UnicodeError, from an overlong label, is a ValueError
         raise FetchFailed(f"Couldn't find the site {host}.") from exc
@@ -252,7 +284,7 @@ def fetch(
     current = check_url(url)
     for _ in range(MAX_REDIRECTS + 1):
         result: Fetched | str | None = None
-        addresses = _public_addresses(current)
+        addresses = _public_addresses(current, deadline)
         for i, address in enumerate(addresses):
             try:
                 result = _get(

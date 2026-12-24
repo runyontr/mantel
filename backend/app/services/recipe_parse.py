@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from itertools import islice
 from urllib.parse import urljoin, urlsplit
 
 MAX_TEXT_CHARS = 60_000
@@ -114,14 +115,20 @@ class _PageReader(HTMLParser):
             self.found.text.append(data)
 
 
-def _lines(value: str) -> list[str]:
+def _storable(value: str) -> str:
+    """JSON can hold half of an emoji ("\\ud83d"). Python accepts it, but it can be neither
+    saved nor sent as UTF-8, so it becomes a question mark."""
+    return value.encode("utf-8", "replace").decode("utf-8")
+
+
+def _lines(value: str, limit: int | None = None) -> list[str]:
     """Text as shown to a reader: tags gone, entities decoded, one entry per line."""
     # Twice, because sites escape their escapes: "&amp;frac12;", "&lt;p&gt;".
     for _ in range(2):
         value = html.unescape(_TAG.sub("", _BREAK.sub("\n", value)))
-    value = _TAG.sub("", _BREAK.sub("\n", value))
+    value = _storable(_TAG.sub("", _BREAK.sub("\n", value)))
     lines = (" ".join(line.split()) for line in value.splitlines())
-    return [line[:MAX_ITEM_CHARS] for line in lines if line]
+    return [line[:MAX_ITEM_CHARS] for line in islice(filter(None, lines), limit)]
 
 
 def _clean(value) -> str | None:
@@ -176,17 +183,19 @@ def _recipes(node, depth: int = 0) -> Iterator[dict]:
 def _ingredients(node: dict) -> list[str]:
     raw = node.get("recipeIngredient") or node.get("ingredients")
     if isinstance(raw, str):
-        return _lines(raw)[:MAX_ITEMS]
+        return _lines(raw, MAX_ITEMS)
     out = []
     for item in _as_list(raw):
         text = _clean(item.get("name") or item.get("text") if isinstance(item, dict) else item)
         if text:
             out.append(text)
-    return out[:MAX_ITEMS]
+        if len(out) == MAX_ITEMS:
+            break
+    return out
 
 
 def _string_steps(value: str) -> list[str]:
-    lines = _lines(value)
+    lines = _lines(value, MAX_ITEMS)
     # The wall numbers the steps itself, so "1. Boil" would read "Step 1: 1. Boil".
     if len(lines) > 1 and all(_NUMBERED.match(line) for line in lines):
         lines = [_NUMBERED.sub("", line) for line in lines]
@@ -262,7 +271,7 @@ def _absolute(link: str | None, base_url: str) -> str | None:
     if not link or not link.strip():
         return None
     try:
-        url = urljoin(base_url, html.unescape(link.strip()))
+        url = urljoin(base_url, _storable(html.unescape(link.strip())))
         return url if urlsplit(url).scheme in ("http", "https") else None
     except ValueError:
         return None
@@ -270,14 +279,15 @@ def _absolute(link: str | None, base_url: str) -> str | None:
 
 def _build(node: dict, base_url: str) -> ParsedRecipe | None:
     ingredients = _ingredients(node)
-    steps = list(_steps(node.get("recipeInstructions")))[:MAX_ITEMS]
+    steps = list(islice(_steps(node.get("recipeInstructions")), MAX_ITEMS))
     if not ingredients or not steps:
         return None
     yield_text, servings = parse_yield(node.get("recipeYield") or node.get("yield"))
     minutes = parse_minutes(node.get("totalTime"))
     if minutes is None:
         parts = [parse_minutes(node.get(k)) for k in ("prepTime", "cookTime")]
-        minutes = sum(p for p in parts if p) or None
+        total = sum(p for p in parts if p)
+        minutes = total if 0 < total <= MAX_MINUTES else None
     return ParsedRecipe(
         title=_clean(node.get("name")),
         ingredients=ingredients,
@@ -312,5 +322,5 @@ def parse_page(page: str, base_url: str) -> ParsedPage:
         canonical=_absolute(found.canonical, base_url),
         title=_clean(found.meta.get("og:title")) or _clean(found.title),
         site_name=_clean(found.meta.get("og:site_name")),
-        text="\n".join(line for line in lines if line)[:MAX_TEXT_CHARS],
+        text=_storable("\n".join(line for line in lines if line)[:MAX_TEXT_CHARS]),
     )

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services import recipe_parse
 from app.services.recipe_parse import parse_minutes, parse_page, parse_yield
 
 FIXTURES = Path(__file__).parent / "fixtures" / "recipes"
@@ -148,6 +149,32 @@ def test_a_page_of_unclosed_tags_is_read_in_linear_time():
     start = time.monotonic()
     with_recipe(recipeInstructions="<a" * 500_000)
     assert time.monotonic() - start < 5, "a hostile page must not tie up a worker"
+
+
+def test_reading_stops_at_the_cap_instead_of_trimming_afterwards(monkeypatch):
+    calls = []
+    real = recipe_parse._lines
+    monkeypatch.setattr(recipe_parse, "_lines", lambda *a: calls.append(1) or real(*a))
+    r = with_recipe(recipeIngredient=["1 egg"] * 5000, recipeInstructions=["Boil."] * 5000).recipe
+    assert (len(r.ingredients), len(r.steps)) == (300, 300)
+    assert len(calls) < 700, "a page can list a million"
+
+    r = with_recipe(recipeIngredient="1 egg\n" * 5000, recipeInstructions="Boil.\n" * 5000).recipe
+    assert (len(r.ingredients), len(r.steps)) == (300, 300)
+    assert len(recipe_parse._string_steps("Boil.\n" * 5000)) == 300
+
+
+def test_half_an_emoji_in_the_page_itself_is_replaced():
+    parsed = parse_page("<title>Hi \ud83d</title><p>Bake \ud83d", BASE)
+    assert (parsed.title, parsed.text) == ("Hi ?", "Bake ?")
+
+
+@pytest.mark.parametrize(
+    ("prep", "cook", "minutes"),
+    [("P60D", "P60D", None), ("P30D", "P30D", 86_400), ("PT5M", None, 5), (None, None, None)],
+)
+def test_prep_plus_cook_obeys_the_same_limit_as_one_duration(prep, cook, minutes):
+    assert with_recipe(prepTime=prep, cookTime=cook).recipe.total_minutes == minutes
 
 
 @pytest.mark.parametrize(

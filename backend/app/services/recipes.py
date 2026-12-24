@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timedelta
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
+import anyio
 import httpx
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import IntegrityError
@@ -30,6 +31,8 @@ FETCHING, READY, NEEDS_PARSING, FAILED = "fetching", "ready", "needs_parsing", "
 STALE_FETCH = timedelta(seconds=60)
 # How long the wall stays on a recipe after it was shown or last touched.
 WALL_AWAKE = timedelta(hours=2)
+MAX_FETCHES = 4
+_fetch_slots = anyio.CapacityLimiter(MAX_FETCHES)
 
 _TRACKING = re.compile(r"^(utm_.*|fbclid|gclid)$", re.I)
 _HOST_PREFIX = re.compile(r"^(?:(?:www|m|amp)\.)+")
@@ -260,6 +263,13 @@ def delete(db: Session, row: Recipe) -> None:
 # ------------------------------- background fetch -------------------------------
 
 
+async def ingest_in_background(recipe_id: int) -> None:
+    """`ingest`, at most a few at a time. Waiting for a turn happens here, on the event loop:
+    a semaphore inside `ingest` would make each waiting link hold one of the threads that
+    also answer the calendar's requests."""
+    await anyio.to_thread.run_sync(ingest, recipe_id, limiter=_fetch_slots)
+
+
 def ingest(recipe_id: int, transport: httpx.BaseTransport | None = None) -> None:
     """Fetch a `fetching` recipe's link and fill the row in. Runs after the response has been
     sent, so it reports through the row's status and never raises."""
@@ -294,10 +304,27 @@ def ingest(recipe_id: int, transport: httpx.BaseTransport | None = None) -> None
     try:
         with SessionLocal() as db:
             wants_image = _finish(db, recipe_id, started, page, page_url, error)
-        if wants_image and page and page.recipe and page.recipe.image_url:
-            _save_image(recipe_id, started, page.recipe.image_url, transport)
     except Exception:  # noqa: BLE001
         log.exception("Saving recipe %s failed", recipe_id)
+        _give_up(recipe_id, started)
+        return
+    if wants_image and page and page.recipe and page.recipe.image_url:
+        _save_image(recipe_id, started, page.recipe.image_url, transport)
+
+
+def _give_up(recipe_id: int, started: datetime | None) -> None:
+    """Saving went wrong: say so on the row, or it would read "fetching" for ever."""
+    try:
+        with SessionLocal() as db:  # the one that failed may not be usable any more
+            row = claim(
+                db, recipe_id, Recipe.status == FETCHING, Recipe.fetch_started_at == started
+            )
+            if row is not None:
+                row.status = FAILED
+                row.error = "Something went wrong while saving that recipe."
+                db.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("Marking recipe %s as failed did not work either", recipe_id)
 
 
 def _finish(

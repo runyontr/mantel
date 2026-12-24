@@ -2,13 +2,15 @@
 
 import io
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import httpx
 import pytest
 from PIL import Image
 
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.models import Recipe
 from app.services import photos as photo_service
 from app.services import recipes as recipe_service
@@ -163,6 +165,85 @@ def test_an_unexpected_error_does_not_leave_the_recipe_fetching(client, web, mon
     monkeypatch.setattr(recipe_service, "parse_page", boom)
     web.pages = {"/tacos": "plain"}
     assert save(client, "https://example.com/tacos")["status"] == "failed"
+
+
+def test_half_an_emoji_in_the_recipe_does_not_stop_it_being_saved_or_read(client, web):
+    web.pages = {"/tacos": "half_emoji"}
+    rid = client.post("/api/recipes", json={"url": "https://example.com/tacos"}).json()["id"]
+
+    r = client.get(f"/api/recipes/{rid}")
+
+    assert r.status_code == 200
+    saved = r.json()
+    assert (saved["status"], saved["title"]) == ("ready", "Tacos ?")
+    assert saved["yield_text"] == "4 servings ?"
+    assert saved["ingredients"] == ["8 tortillas ?", "1 lime 🍋"], "a whole emoji is kept"
+    assert saved["steps"] == [{"section": "Fill ?", "text": "Fold ? and serve."}]
+
+
+def test_an_error_while_saving_does_not_leave_the_recipe_fetching(client, web, monkeypatch):
+    def boom(*args):
+        raise RuntimeError("bug")
+
+    web.pages = {"/tacos": "plain"}
+    with monkeypatch.context() as broken:
+        broken.setattr(recipe_service, "_finish", boom)
+        saved = save(client, "https://example.com/tacos")
+    assert saved["status"] == "failed"
+    assert saved["error"] == "Something went wrong while saving that recipe."
+    assert save(client, "https://example.com/tacos", status=200)["status"] == "ready"
+
+
+def test_many_slow_links_leave_the_calendar_answering(client, web):
+    """More links than the server has threads (40), none of them finishing."""
+    release = threading.Event()
+    lock = threading.Lock()
+    active, busiest = 0, 0
+
+    def slow():
+        nonlocal active, busiest
+        with lock:
+            active += 1
+            busiest = max(busiest, active)
+        release.wait(20)
+        with lock:
+            active -= 1
+        return 500
+
+    web.pages = {f"/{n}": slow for n in range(45)}
+    pool = ThreadPoolExecutor(max_workers=46)
+    try:
+        shares = [
+            pool.submit(client.post, "/api/recipes", json={"url": f"https://example.com/{n}"})
+            for n in range(45)
+        ]
+        until = time.monotonic() + 5
+        while time.monotonic() < until:
+            with SessionLocal() as db:
+                if db.query(Recipe).count() == 45:
+                    break
+            time.sleep(0.05)
+        assert pool.submit(client.get, "/api/calendars").result(timeout=5).status_code == 200
+    finally:
+        release.set()
+        pool.shutdown()
+    assert {s.result().status_code for s in shares} == {201}
+    assert busiest == recipe_service.MAX_FETCHES
+    assert {r["status"] for r in client.get("/api/recipes").json()} == {"failed"}
+
+
+def test_a_retry_holds_no_database_connection_while_it_fetches(client, web):
+    """There are only 15, shared with everything else, and a slow site takes 15 seconds."""
+    save(client, "https://example.com/tacos")
+    held = []
+
+    def page():
+        held.append(engine.pool.checkedout())
+        return "plain"
+
+    web.pages = {"/tacos": page}
+    save(client, "https://example.com/tacos", status=200)
+    assert held == [0]
 
 
 def test_a_page_in_an_old_encoding_is_decoded(client, web, monkeypatch):
