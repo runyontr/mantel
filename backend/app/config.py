@@ -43,7 +43,11 @@ class Settings(BaseSettings):
     update_check_repo: str = "heyitsmiike101/mantel"
     update_check_interval_hours: int = 24
 
-    cors_origins: str = "*"
+    # Other origins whose pages may call the API from a browser, comma-separated. The app's
+    # own address (PUBLIC_BASE_URL) is always allowed; "*" allows every page.
+    cors_origins: str = ""
+    # Host names the server answers to, comma-separated ("*" or empty: any).
+    allowed_hosts: str = "*"
 
     @property
     def version(self) -> str:

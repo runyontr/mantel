@@ -118,8 +118,17 @@ DATABASE_URL=postgresql+psycopg://user:password@dbhost:5432/familycalendar
 
 ### `CORS_ORIGINS`
 
-Default `*`. Which origins may call the API from a browser. `*` is reasonable on a home
-network. Set a comma-separated list to lock it down.
+Default empty. Other origins whose pages may call the API from a browser, comma-separated.
+The app's own address (`PUBLIC_BASE_URL`) is always allowed, so most installs leave this
+empty. A change (add, edit, delete) sent by a browser from any other page is refused with
+403; scripts and other services, which send no browser headers, are not affected. `*`
+allows every page, as older versions did.
+
+### `ALLOWED_HOSTS`
+
+Default `*` (any). The host names the server answers to, comma-separated, for example
+`calendar.example.ts.net,127.0.0.1,localhost`. Include every name a client uses to reach
+it: the public name, and the names other containers or the health check use.
 
 ### `APP_VERSION` / `BUILD_TIME`
 

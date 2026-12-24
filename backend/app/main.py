@@ -4,10 +4,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import origin_guard
 from .bootstrap import ensure_defaults
 from .config import get_settings
 from .db import SessionLocal, engine
@@ -107,13 +107,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+origin_guard.install(app, settings)
 
 register_error_handlers(app)
 
