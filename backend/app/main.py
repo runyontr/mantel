@@ -24,6 +24,7 @@ from .routers import (
     photos,
     recipes,
     review,
+    share,
     sync,
     users,
     wall,
@@ -34,6 +35,7 @@ from .routers import (
 )
 from .schema_sync import sync as sync_schema
 from .services import scheduler
+from .services.recipes import fail_orphaned_fetches
 
 settings = get_settings()
 
@@ -67,6 +69,7 @@ async def lifespan(app: FastAPI):
     sync_schema(engine)
     with SessionLocal() as db:
         ensure_defaults(db)
+        fail_orphaned_fetches(db)
     tasks = scheduler.start(asyncio.get_running_loop())
     try:
         yield
@@ -115,6 +118,7 @@ app.include_router(recipes.router, prefix="/api")
 app.include_router(wall.router, prefix="/api")
 app.include_router(review.router, prefix="/api")
 app.include_router(feeds.router, prefix="/api")
+app.include_router(share.router)  # a page address, so no /api; must come before the SPA's
 
 
 if STATIC_DIR:

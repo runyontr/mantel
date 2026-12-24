@@ -8,9 +8,11 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.db import SessionLocal, engine
+from app.main import app
 from app.models import Recipe
 from app.services import photos as photo_service
 from app.services import recipes as recipe_service
@@ -477,6 +479,21 @@ def test_a_fetch_in_progress_is_not_doubled_but_an_abandoned_one_is_retried(
     edit_row(rid, fetch_started_at=utcnow_naive() - timedelta(seconds=61))
     client.post("/api/recipes", json={"url": "https://example.com/tacos"})
     assert started == [rid, rid], "a restart mid-fetch must not leave it fetching for ever"
+
+
+def test_a_restart_fails_the_links_it_interrupted_and_they_can_be_retried(client, web, no_ingest):
+    old = save(client, "https://example.com/tacos")["id"]
+    recent = save(client, "https://example.com/bread")["id"]
+    edit_row(old, fetch_started_at=utcnow_naive() - timedelta(seconds=121))
+
+    with TestClient(app):  # starts the app again on the same database
+        pass
+
+    failed = client.get(f"/api/recipes/{old}").json()
+    assert failed["status"] == "failed", "or every open list polls fast for ever"
+    assert failed["error"] == "The app restarted while reading this one. Try again."
+    assert client.get(f"/api/recipes/{recent}").json()["status"] == "fetching"
+    assert save(client, "https://example.com/tacos", status=200)["status"] == "fetching"
 
 
 # ---------------------------------- the other routes ----------------------------------
