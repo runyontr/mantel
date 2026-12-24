@@ -354,7 +354,12 @@ def test_slowly_dripped_headers_are_cut_off_at_the_deadline(dns, monkeypatch):
 def test_a_name_server_that_never_answers_is_given_up_on(monkeypatch):
     monkeypatch.setattr(safe_fetch, "TOTAL_SECONDS", 0.2)
     stop = threading.Event()
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: stop.wait(5) and [])
+
+    def stuck(*args, **kwargs):
+        stop.wait(5)
+        raise socket.gaierror("Temporary failure in name resolution")
+
+    monkeypatch.setattr(socket, "getaddrinfo", stuck)
     start = time.monotonic()
     try:
         with pytest.raises(FetchFailed, match="too long"):
