@@ -9,6 +9,7 @@ import { VersionBadge } from './components/VersionBadge'
 import { JarvisPanel, isWall } from './jarvis/JarvisPanel'
 import { useBurnInShift } from './hooks/useIdle'
 import { useOnline } from './hooks/useOnline'
+import { WallNow } from './views/cook/WallNow'
 import { useReviewItems } from './views/review/review'
 import { useViewportFit } from './hooks/useViewportFit'
 import { applyTheme, isThemeId } from './theme'
@@ -117,6 +118,7 @@ export function App() {
         </div>
       )}
       <Screensaver />
+      {wall && <WallNow />}
       {wall && <JarvisPanel />}
       {/* The wall has no physical keyboard and kiosk Chromium shows no system one. */}
       {wall && <OnScreenKeyboard />}

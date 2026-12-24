@@ -1,0 +1,388 @@
+/* The wall's cooking screen (views/cook). Sizes are px, not the --font tokens: this is only
+   ever a 1920x1080 panel read from 1.5 m, whatever text size the rest of the app is set to. */
+.cook {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 28px 24px;
+}
+
+.cookbtn {
+  min-height: 72px;
+  min-width: 72px;
+  padding: 10px 28px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.cookbtn:active { background: var(--accent-soft); }
+.cookbtn:disabled { opacity: 0.5; }
+
+.cookbtn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.cookbtn--big {
+  height: 116px;
+  font-size: 40px;
+  font-weight: 700;
+}
+
+.cookbtn--timer {
+  border: 2px solid var(--accent);
+  font-size: 32px;
+}
+
+/* ---- header ---- */
+
+.cook__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.cook__title {
+  flex: 1 1 0;
+  min-width: 160px;
+  margin: 0;
+  font-size: 36px;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.cook__servings {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 28px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cook__servings .cookbtn {
+  padding: 0;
+  font-size: 40px;
+}
+
+.cook__switch {
+  flex: 0 1 auto;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cook__timers {
+  flex: 0 1 auto;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  max-width: 45%;
+  overflow-x: auto;
+}
+
+.cooktimer {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  min-height: 72px;
+  max-width: 320px;
+  padding: 6px 22px;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent);
+  background: var(--bg-elev);
+  color: var(--text);
+}
+
+.cooktimer__time {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cooktimer__what {
+  max-width: 100%;
+  font-size: 20px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cooktimer[data-done] { animation: cook-flash 1s steps(1) infinite; }
+
+/* Swaps the colours rather than fading, to be seen from across the kitchen. */
+@keyframes cook-flash {
+  0% { background: var(--accent); color: var(--on-accent); --text-dim: var(--on-accent); }
+  50% { background: var(--bg-elev); color: var(--text); }
+}
+
+/* ---- ingredients and step ---- */
+
+.cook__body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  gap: 32px;
+}
+
+.cook__body--start { grid-template-columns: minmax(0, 1fr) 420px; }
+
+.cook__ingredients {
+  margin: 0;
+  padding: 0 8px 0 0;
+  list-style: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.cook__body--start .cook__ingredients {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  column-gap: 32px;
+}
+
+.cook__body--start .cook__section { grid-column: 1 / -1; }
+
+.cook__section {
+  padding: 18px 8px 6px;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.cook__ingredient {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 8px;
+  text-align: left;
+  font-size: 30px;
+  line-height: 1.3;
+  touch-action: manipulation;
+}
+
+.cook__tick {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border: 2px solid var(--text-dim);
+  border-radius: 8px;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.cook__ingredient[aria-pressed='true'] {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+
+.cook__step {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cook__step p,
+.cook__start p { margin: 0; }
+
+.cook__count {
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.cook__text {
+  font-size: 46px;
+  line-height: 1.32;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.cook__starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.cook__starts:empty { display: none; }
+
+.cook__note,
+.cook__next {
+  font-size: 26px;
+  color: var(--text-dim);
+}
+
+.cook__next {
+  flex: 0 0 auto;
+  margin-top: auto !important;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cook__error {
+  margin: 0;
+  font-size: 26px;
+  color: var(--danger);
+}
+
+.cook__start {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cook__image {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.cook__confirm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  font-size: 26px;
+}
+
+.cook__confirm p { grid-column: 1 / -1; }
+
+.cook__wait {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  font-size: 34px;
+}
+
+.cook__page {
+  font-size: 30px;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+/* ---- Back and Next, in the corners: the voice panel (jarvis.css) has the bottom centre ---- */
+
+.cook__foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+}
+
+.cook__foot .cookbtn { width: min(420px, 24vw); }
+.cook__forward { margin-left: auto; }
+
+.cookempty {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  gap: 20px;
+  text-align: center;
+  font-size: 34px;
+}
+
+/* ---- over any page ----
+   WallNow portals these to body. The screensaver (200) and the voice panel (300) are inside
+   .shell, whose fixed position makes it a stacking context of its own, so their z-index only
+   counts in there: the banner and pill paint above both. The on-screen keyboard (180) is on
+   body too, and does cover them. */
+
+.cookbanner,
+.cookpill {
+  position: fixed;
+  z-index: 170;
+  bottom: calc(24px + var(--osk-height, 0px));
+  background: var(--bg-elev);
+  border: 2px solid var(--accent);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+}
+
+.cookbanner {
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* Fits between Back and Next. */
+  width: min(760px, 42vw);
+  padding: 16px 16px 16px 24px;
+  border-radius: var(--radius);
+}
+
+.cookbanner__text {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.cookbanner .cookbtn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.cookpill {
+  right: 24px;
+  min-height: 72px;
+  padding: 10px 30px;
+  border-radius: 999px;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+/* Above the keyboard too: food burns whatever the wall is doing. */
+.cookalarm {
+  position: fixed;
+  z-index: 210;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cooktimer[data-done] {
+    animation: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    --text-dim: var(--on-accent);
+  }
+}

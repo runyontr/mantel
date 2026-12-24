@@ -761,6 +761,11 @@
   color: var(--text-dim);
 }
 
+.dinner__cook {
+  flex: 0 0 auto;
+  padding: 0 calc(16px * var(--scale));
+}
+
 .dinner__input {
   flex: 1;
   min-width: 0;
