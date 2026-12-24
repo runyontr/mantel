@@ -34,28 +34,50 @@ export function amountValue(text: string): number {
   return Number(text.replace(',', '.'))
 }
 
-// The ones there are measuring spoons and cups for.
-const KITCHEN = ['⅛', '¼', '⅓', '⅜', '½', '⅝', '⅔', '¾', '⅞']
+/** What a measuring cup or spoon can measure, as [value, unicode, ascii]. */
+const PARTS: [number, string, string][] = [
+  [0, '', ''],
+  [1 / 4, '¼', '1/4'],
+  [1 / 3, '⅓', '1/3'],
+  [1 / 2, '½', '1/2'],
+  [2 / 3, '⅔', '2/3'],
+  [3 / 4, '¾', '3/4'],
+  [1, '', ''],
+]
 
 function decimal(value: number): string {
   if (value < 0.1) return String(Number(value.toPrecision(2)))
   return String(Number(value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2)))
 }
 
-function format(value: number, asDecimal: boolean): string {
-  if (asDecimal) return decimal(value)
-  // Close enough to call it that fraction; further off, a decimal is honest.
-  const near = (target: number) => Math.abs(value - target) <= Math.min(0.02, value * 0.04)
-  if (Math.round(value) > 0 && near(Math.round(value))) return String(Math.round(value))
+/** Grams and millilitres, as kitchen scales and jugs show them. */
+function wholeUnits(value: number): string {
+  const rounded = value > 100 ? Math.round(value / 5) * 5 : Math.round(value)
+  return rounded > 0 ? String(rounded) : decimal(value)
+}
+
+/** Cups, spoons and counts. */
+function kitchen(value: number, ascii: boolean): string {
+  if (value > 10) return String(Math.round(value))
+  // The one smaller spoon there is. Rounding it to a quarter would double it.
+  if (Math.abs(value - 1 / 8) < 0.005) return ascii ? '1/8' : '⅛'
   const whole = Math.floor(value)
-  const glyph = KITCHEN.find((g) => near(whole + UNICODE[g]))
-  return glyph ? `${whole || ''}${glyph}` : decimal(value)
+  const off = (part: number) => Math.abs(value - whole - part)
+  // The margin makes a tie go to the smaller one, whatever the floating point says.
+  const best = PARTS.reduce((a, b) => (off(b[0]) < off(a[0]) - 1e-9 ? b : a))
+  const [part, glyph, slashed] = best
+  if (whole === 0 && part === 0) return decimal(value) // never "0 tsp"
+  if (!glyph) return String(whole + part)
+  if (!whole) return ascii ? slashed : glyph
+  return ascii ? `${whole} ${slashed}` : `${whole}${glyph}`
 }
 
 const LEADING = new RegExp(`^(\\s*)(${AMOUNT})(?:(${RANGE})(${AMOUNT}))?`, 'i')
 // "2% milk", "9-inch pie crust": a number, but not how much of it.
 const NOT_AMOUNT = /^\s*(?:%|-?\s*(?:inch(?:es)?\b|in\.|["”″]|cm\b|mm\b))/i
-const METRIC = /^\s*(?:k?g|mg|m?l|cl|dl|(?:kilo)?grams?|(?:milli)?lit(?:er|re)s?)\b/i
+const GRAMS_OR_ML = /^\s*(?:gm?s?|grams?|mls?|millilit(?:er|re)s?)\b/i
+// Kept to two decimals: a quarter of a kilo is far too coarse a step.
+const OTHER_METRIC = /^\s*(?:kgs?|mg|l|cl|dl|kilo(?:gram)?s?|lit(?:er|re)s?)\b/i
 // "1-14 oz can" is one can, not one to fourteen ounces.
 const PACK_SIZE =
   /^\s*-?\s*(?:oz|ounces?|lbs?|pounds?|g|grams?)\.?\s+(?:cans?|tins?|jars?|packages?|packets?|pkgs?|bags?|box(?:es)?|bottles?|cartons?)\b/i
@@ -80,8 +102,13 @@ export function scaleLine(line: string, factor: number): string {
   const to = last === undefined ? null : amountValue(last)
   if (!(from > 0) || Number.isNaN(to)) return line
 
-  const write = (text: string, value: number, after: string) =>
-    format(value * factor, /\d\.\d/.test(text) || METRIC.test(after))
+  // `text` is the amount as written: "1 1/2" stays "1 1/2" style, anything else gets "1½".
+  const write = (text: string, value: number, after: string) => {
+    const scaled = value * factor
+    if (GRAMS_OR_ML.test(after)) return wholeUnits(scaled)
+    if (OTHER_METRIC.test(after)) return decimal(scaled)
+    return kitchen(scaled, /[/⁄]/.test(text))
+  }
 
   if (to !== null && (to <= from || PACK_SIZE.test(rest))) {
     return `${indent}${write(first, from, '')}${separator}${last}${rest}`
@@ -94,8 +121,10 @@ export function scaleLine(line: string, factor: number): string {
     const after = rest.slice(second[0].length)
     if (value > 0) rest = joiner + write(text, value, after) + after
   }
-  const end = to === null ? '' : separator + write(last, to, rest)
-  return indent + write(first, from, rest) + end + rest
+  if (to === null) return indent + write(first, from, rest) + rest
+  const both = first + last // one style for the two ends
+  const [low, high] = [write(both, from, rest), write(both, to, rest)]
+  return indent + (low === high ? low : low + separator + high) + rest
 }
 
 /** Saved recipes keep section names ("For the sauce:") as ordinary ingredient lines. */
