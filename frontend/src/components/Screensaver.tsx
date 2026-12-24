@@ -4,6 +4,7 @@ import { addDays, format } from 'date-fns'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useEvents, useSettings } from '../api/hooks'
+import { useWallNow } from '../api/recipes'
 import type { Photo } from '../api/types'
 import { useIdle, useSleepWindow } from '../hooks/useIdle'
 import { usePhoneViewport } from '../hooks/usePhoneViewport'
@@ -23,14 +24,18 @@ export function Screensaver() {
   // shared by every screen in the house, and the wall display still wants this.
   const onPhone = usePhoneViewport()
 
-  const enabled = (settings?.screensaver_enabled ?? false) && !onPhone
+  // Someone cooking reads the wall without touching it for longer than any idle delay, and
+  // may well do so after bedtime.
+  const cooking = useWallNow().data?.keep_awake ?? false
+
+  const enabled = (settings?.screensaver_enabled ?? false) && !onPhone && !cooking
   const mode = settings?.screensaver_mode ?? 'auto'
   const delayMs = (settings?.screensaver_delay_minutes ?? 5) * 60_000
 
   const idle = useIdle(delayMs, enabled && mode !== 'off')
   // The overnight blackout is the same idea and equally unwanted on a phone.
   const asleep = useSleepWindow(
-    (settings?.sleep_enabled ?? false) && !onPhone,
+    (settings?.sleep_enabled ?? false) && !onPhone && !cooking,
     settings?.sleep_start_hour ?? 23,
     settings?.sleep_end_hour ?? 7,
   )

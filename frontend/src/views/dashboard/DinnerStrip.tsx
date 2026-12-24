@@ -1,10 +1,32 @@
 import { addDays, startOfToday } from 'date-fns'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useEntityMutation } from '../../api/hooks'
+import { useShowOnWall } from '../../api/recipes'
 import { acquireReloadGuard } from '../../hooks/useVersionPoll'
 import { dayKey, tonightAndTomorrow, type Dinner } from './dinner'
+
+/** Shows the dinner's recipe on the wall, which opens it by itself (see cook/WallNow). On a
+ *  phone nothing else would happen, so it says so. */
+function CookButton({ recipeId, dinner }: { recipeId: number; dinner: string }) {
+  const { mutate, reset, isPending, isSuccess, isError } = useShowOnWall()
+  useEffect(() => {
+    if (!isSuccess) return
+    const t = window.setTimeout(reset, 4000)
+    return () => window.clearTimeout(t)
+  }, [isSuccess, reset])
+  return (
+    <button
+      className="btn dinner__cook"
+      aria-label={`Cook ${dinner}`}
+      disabled={isPending}
+      onClick={() => mutate(recipeId)}
+    >
+      {isSuccess ? 'On the wall' : isError ? 'Try again' : 'Cook'}
+    </button>
+  )
+}
 
 /** Tonight's and tomorrow's dinner along the bottom of the Today widget. Tap a night to
  *  set, change or clear it. Dinners can also arrive by voice, so it polls. */
@@ -66,15 +88,17 @@ export function DinnerStrip() {
         🍽
       </span>
       {tonightAndTomorrow(today, dinners).map((n) => (
-        <button
-          key={n.day}
-          className="dinner__night"
-          data-empty={n.text === null}
-          onClick={() => setEditing({ day: n.day, label: n.label, text: n.text ?? '' })}
-        >
-          <span className="dinner__label">{n.label}</span>
-          <span className="dinner__text">{n.text ?? 'Not planned'}</span>
-        </button>
+        <Fragment key={n.day}>
+          <button
+            className="dinner__night"
+            data-empty={n.text === null}
+            onClick={() => setEditing({ day: n.day, label: n.label, text: n.text ?? '' })}
+          >
+            <span className="dinner__label">{n.label}</span>
+            <span className="dinner__text">{n.text ?? 'Not planned'}</span>
+          </button>
+          {n.recipeId !== null && <CookButton recipeId={n.recipeId} dinner={n.text ?? ''} />}
+        </Fragment>
       ))}
     </div>
   )

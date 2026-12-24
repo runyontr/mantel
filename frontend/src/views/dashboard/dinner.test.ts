@@ -20,6 +20,14 @@ describe('tonightAndTomorrow', () => {
     expect(tonightAndTomorrow(today, []).map((r) => r.text)).toEqual([null, null])
   })
 
+  it('carries the recipe of a night that has one', () => {
+    const rows = tonightAndTomorrow(today, [
+      { day: '2026-12-02', text: 'Tacos', recipe_id: 7 },
+      { day: '2026-12-03', text: 'Leftovers', recipe_id: null },
+    ])
+    expect(rows.map((r) => r.recipeId)).toEqual([7, null])
+  })
+
   it('uses the local date late in the evening', () => {
     const late = new Date(2026, 11, 2, 23, 50)
     expect(tonightAndTomorrow(late, [])[0].day).toBe('2026-12-02')

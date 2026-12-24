@@ -10,7 +10,9 @@ import './styles/dashboard.css'
 import './styles/screensaver.css'
 import './styles/jarvis.css'
 import './styles/osk.css'
+import './styles/cook.css'
 import { CalendarPage } from './views/calendar/CalendarPage'
+import { CookPage } from './views/cook/CookPage'
 import { DashboardPage } from './views/dashboard/DashboardPage'
 import { ListsPage } from './views/lists/ListsPage'
 import { ReviewPage } from './views/review/ReviewPage'
@@ -33,6 +35,8 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="/calendar/today" replace /> },
       { path: 'calendar/:view', element: <CalendarPage /> },
       { path: 'dashboard', element: <DashboardPage /> },
+      // Follows what the wall is showing, which other devices don't ask about.
+      { path: 'cook', element: isWall() ? <CookPage /> : <Navigate to="/dashboard" replace /> },
       { path: 'lists', element: <ListsPage /> },
       { path: 'review', element: <ReviewPage /> },
       // The wall never opens Settings (see device.ts); configure from a phone or computer.
