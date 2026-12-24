@@ -74,7 +74,9 @@ export const setTimers = (timers: Timers) => write(TIMERS, timers)
 export function useTimers(): { timers: Timers; now: number } {
   const raw = useRaw(TIMERS)
   const [now, setNow] = useState(() => Date.now())
-  const timers = useMemo(() => parseTimers(raw, now), [raw, now])
+  // Against the real time: `now` stands still while there are no timers, and on a wall that has
+  // been up for days a new timer would look too far ahead to be real.
+  const timers = useMemo(() => parseTimers(raw, Date.now()), [raw, now]) // eslint-disable-line react-hooks/exhaustive-deps
   const any = Object.keys(timers).length > 0
   useEffect(() => {
     if (!any) return

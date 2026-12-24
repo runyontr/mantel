@@ -95,25 +95,35 @@ export function sync(session: Session, wall: WallNow, now: number): Session {
   }
 }
 
-const isOpenRecipe = (r: unknown): r is OpenRecipe => {
-  const o = r as OpenRecipe | null
-  return (
-    typeof o?.id === 'number' &&
-    typeof o.title === 'string' &&
-    typeof o.step === 'number' &&
-    typeof o.scale === 'number' &&
-    typeof o.touchedAt === 'number'
-  )
+/** More steps than a recipe can have (the API takes 300). */
+const MAX_STEP = 500
+/** The API's limit. The servings buttons stay well inside it, but anything it allows can come
+ *  back from the server and be saved here. */
+const MAX_SCALE = 100
+
+/** A saved recipe, or null for none. Throws if it can't be used. */
+function parseOpen(recipe: OpenRecipe | null | undefined): OpenRecipe | null {
+  if (!recipe) return null
+  const { id, title, step, scale, touchedAt } = recipe
+  const usable =
+    [id, step, scale, touchedAt].every(Number.isFinite) &&
+    typeof title === 'string' &&
+    scale > 0 &&
+    scale <= MAX_SCALE
+  if (!usable) throw new Error('damaged session')
+  return { ...recipe, step: Math.max(0, Math.min(Math.trunc(step), MAX_STEP)) }
 }
 
+/** What localStorage holds. If any of it is damaged it is all dropped: the wall then opens
+ *  what the server says is up, at the server's step and scale. */
 export function parseSession(raw: string | null): Session {
   try {
     const data = JSON.parse(raw ?? '') as Session | null
     if (typeof data !== 'object' || data === null) return EMPTY_SESSION
     return {
       seq: typeof data.seq === 'number' ? data.seq : null,
-      current: isOpenRecipe(data.current) ? data.current : null,
-      other: isOpenRecipe(data.other) ? data.other : null,
+      current: parseOpen(data.current),
+      other: parseOpen(data.other),
       ...(typeof data.asked === 'number' ? { asked: data.asked } : {}),
     }
   } catch {

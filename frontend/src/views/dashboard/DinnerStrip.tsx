@@ -12,16 +12,19 @@ import { dayKey, tonightAndTomorrow, type Dinner } from './dinner'
 function CookButton({ recipeId, dinner }: { recipeId: number; dinner: string }) {
   const { mutate, reset, isPending, isSuccess, isError } = useShowOnWall()
   useEffect(() => {
-    if (!isSuccess) return
+    if (!isSuccess && !isError) return
     const t = window.setTimeout(reset, 4000)
     return () => window.clearTimeout(t)
-  }, [isSuccess, reset])
+  }, [isSuccess, isError, reset])
   return (
     <button
       className="btn dinner__cook"
       aria-label={`Cook ${dinner}`}
       disabled={isPending}
-      onClick={() => mutate(recipeId)}
+      onClick={() => {
+        reset()
+        mutate(recipeId)
+      }}
     >
       {isSuccess ? 'On the wall' : isError ? 'Try again' : 'Cook'}
     </button>

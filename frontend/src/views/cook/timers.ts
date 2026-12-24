@@ -4,6 +4,8 @@ import { AMOUNT, amountValue, RANGE } from './scale'
 export const MAX_AWAKE_MINUTES = 720
 /** How long an ended timer waits for someone to stop it. */
 const FORGET_AFTER_MS = 30 * 60_000
+/** Further off than any timer that can be started, so it can only be damaged storage. */
+const MAX_AHEAD_MS = 24 * 60 * 60_000
 
 const WORDS: Record<string, number> = {
   'half an': 0.5, 'half a': 0.5, an: 1, a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
@@ -86,11 +88,13 @@ export const allTimers = (timers: Timers): Timer[] =>
 
 export const latestEnd = (timers: Timers): number | null => allTimers(timers).at(-1)?.endsAt ?? null
 
-/** The same button tapped again while its timer runs changes nothing. */
+/** The same button tapped again while its timer runs changes nothing; once it has rung, the
+ *  new one takes its place. */
 export function startTimer(timers: Timers, timer: Omit<Timer, 'endsAt'>, now: number): Timers {
   const mine = timers[timer.recipeId] ?? []
-  if (mine.some((t) => same(t, timer))) return timers
-  return { ...timers, [timer.recipeId]: [...mine, { ...timer, endsAt: now + timer.seconds * 1000 }] }
+  if (mine.some((t) => same(t, timer) && !isDone(t, now))) return timers
+  const others = mine.filter((t) => !same(t, timer))
+  return { ...timers, [timer.recipeId]: [...others, { ...timer, endsAt: now + timer.seconds * 1000 }] }
 }
 
 export function stopTimer(timers: Timers, timer: Timer): Timers {
@@ -112,7 +116,13 @@ export function parseTimers(raw: string | null, now: number): Timers {
   for (const [id, list] of Object.entries(data)) {
     if (!Array.isArray(list)) continue
     const good = (list as Timer[]).filter(
-      (t) => typeof t?.endsAt === 'number' && t.endsAt + FORGET_AFTER_MS > now,
+      (t) =>
+        typeof t?.title === 'string' &&
+        Number.isFinite(t.seconds) &&
+        t.seconds > 0 &&
+        Number.isFinite(t.endsAt) &&
+        t.endsAt + FORGET_AFTER_MS > now &&
+        t.endsAt <= now + MAX_AHEAD_MS,
     )
     if (good.length) out[Number(id)] = good
   }

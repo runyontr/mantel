@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WallNow } from '../../api/recipes'
 import type { Session } from './castChange'
+import { CookBoundary } from './CookBoundary'
 import { CookPage } from './CookPage'
 import { getSession, getTimers, setSession, setTimers, tickId, toggleTick } from './store'
 import { startTimer } from './timers'
@@ -57,6 +58,8 @@ async function fakeFetch(url: string, init: RequestInit = {}) {
     if (url.endsWith(`seq=${server.seq}`)) server.recipe_id = null
     return reply(204)
   }
+  if (method === 'GET' && url.startsWith('/api/dinners')) return reply(200, [])
+  if (method === 'GET' && url.startsWith('/api/recipes/')) return reply(200, recipe)
   return reply(200, state())
 }
 
@@ -140,6 +143,27 @@ describe('CookPage', () => {
     expect(getSession().current?.touchedAt).toBeGreaterThan(0)
   })
 
+  it('offers a timer again once it has rung', () => {
+    cooking()
+    const start = (at: number) =>
+      setTimers(startTimer({}, { recipeId: 1, title: 'Tacos', step: 2, seconds: 480 }, at))
+    start(Date.now())
+    expect(render(<CookPage />)).toContain('⏱ 8 min started')
+    start(Date.now() - 481_000)
+    const html = render(<CookPage />)
+    expect(html).toContain('8 min is up')
+    expect(html).toMatch(/<button class="cookbtn cookbtn--timer">Start ⏱ 8 min/)
+  })
+
+  it('shows a way out when a recipe breaks the page', () => {
+    const page = new CookBoundary({ children: 'the page' })
+    expect(render(page.render())).toBe('the page')
+    page.state = CookBoundary.getDerivedStateFromError()
+    const html = render(page.render())
+    expect(html).toContain('Something went wrong with this recipe')
+    expect(html).toContain('Done')
+  })
+
   it('says so when nothing is up', () => {
     setSession({ seq: 4, current: null, other: null })
     expect(render(<CookPage />)).toContain('No recipe on the wall.')
@@ -194,6 +218,31 @@ describe('Done', () => {
     cooking({ seq: 9, other: curry })
     await actions().done()
     expect(server.recipe_id).toBeNull()
+  })
+})
+
+describe('Done on a broken page', () => {
+  it('clears the session and takes the recipe down', async () => {
+    cooking({ other: { ...curry, step: 2, touchedAt: Date.now() } })
+    await actions().abandon()
+    expect(server.recipe_id).toBeNull()
+    expect(getSession()).toEqual({ seq: 4, current: null, other: null })
+  })
+
+  it('clears the session even when the server is down', async () => {
+    cooking()
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('down')))
+    await actions().abandon()
+    // Keeps seq, or the wall would see a new recipe and open the broken page again.
+    expect(getSession()).toEqual({ seq: 4, current: null, other: null })
+  })
+
+  it('leaves a new recipe waiting for its answer', async () => {
+    cooking()
+    shareCurry()
+    await actions().abandon()
+    expect(server.recipe_id).toBe(2)
+    expect(getSession()).toEqual({ seq: 4, asked: 5, current: null, other: null })
   })
 })
 

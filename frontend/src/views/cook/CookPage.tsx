@@ -15,14 +15,32 @@ import { acquireReloadGuard } from '../../hooks/useVersionPoll'
 import { dayKey } from '../dashboard/dinner'
 import { unlockAudio } from './beep'
 import { isStillOpen, type OpenRecipe } from './castChange'
+import { CookBoundary } from './CookBoundary'
 import { isHeading, scaleLine } from './scale'
 import { getTimers, setTimers, tickId, toggleTick, useSession, useTicks, useTimers } from './store'
 import { TimerChip } from './TimerChip'
-import { allTimers, durationLabel, findDurations, MAX_AWAKE_MINUTES, startTimer } from './timers'
+import {
+  allTimers,
+  durationLabel,
+  findDurations,
+  isDone,
+  MAX_AWAKE_MINUTES,
+  startTimer,
+} from './timers'
 import { useCooking } from './useCooking'
 
 /** The wall's cooking screen: the ingredients, then one step at a time. */
 export function CookPage() {
+  // Keyed so that showing another recipe also gets past a broken one.
+  const { seq } = useSession()
+  return (
+    <CookBoundary key={seq}>
+      <Current />
+    </CookBoundary>
+  )
+}
+
+function Current() {
   const { data: wall } = useWallNow()
   const { current, other } = useSession()
   const { showAgain, error } = useCooking()
@@ -64,7 +82,7 @@ function Cooking({ open }: { open: OpenRecipe }) {
   useEffect(() => (timing ? acquireReloadGuard() : undefined), [timing])
 
   const steps = recipe?.steps ?? []
-  const step = Math.min(open.step, steps.length)
+  const step = Math.max(0, Math.min(open.step, steps.length))
   const go = (direction: 1 | -1) => void change({ step_delta: direction }, steps.length)
 
   // "Hey Jarvis, next" arrives from the voice panel as a window event.
@@ -146,7 +164,11 @@ function Cooking({ open }: { open: OpenRecipe }) {
             <div className="cook__starts">
               {findDurations(steps[step - 1].text).map((seconds) => {
                 const on = running.some(
-                  (t) => t.recipeId === open.id && t.step === step && t.seconds === seconds,
+                  (t) =>
+                    t.recipeId === open.id &&
+                    t.step === step &&
+                    t.seconds === seconds &&
+                    !isDone(t, now),
                 )
                 return (
                   <button

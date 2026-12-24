@@ -110,6 +110,22 @@ describe('isStillOpen', () => {
 })
 
 describe('parseSession', () => {
+  const stored = (over: object) =>
+    parseSession(JSON.stringify({ ...cooking, current: { ...tacos, ...over } }))
+
+  it('brings a saved step back to one that can exist', () => {
+    expect(stored({ step: -3 }).current?.step).toBe(0)
+    expect(stored({ step: 2.7 }).current?.step).toBe(2)
+    expect(stored({ step: 1e9 }).current?.step).toBe(500)
+  })
+
+  it('drops the session when a saved scale or step is not usable', () => {
+    // NaN is saved as null.
+    for (const over of [{ scale: NaN }, { scale: 0 }, { scale: -1 }, { scale: 101 }, { step: NaN }]) {
+      expect(stored(over), JSON.stringify(over)).toEqual({ seq: null, current: null, other: null })
+    }
+  })
+
   it('survives a reload, and broken storage', () => {
     expect(parseSession(JSON.stringify(cooking))).toEqual(cooking)
     for (const raw of [null, 'nonsense', '3', '{"current":{"id":"x"}}']) {

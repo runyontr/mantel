@@ -145,10 +145,26 @@ export function useCooking() {
     }
   }
 
+  /** Done for a page that failed to draw: always leaves it, even if the server can't be told. */
+  const abandon = async () => {
+    const { seq: followed, current, asked } = getSession()
+    // Kept, or the recipe would look newly shown and open the broken page again.
+    const seq = followed ?? wallNow()?.seq ?? null
+    setSwitching(true)
+    try {
+      if (current) forgetRecipe(current.id)
+      setSession({ seq, current: null, other: null, asked })
+      navigate('/dashboard')
+      if (seq !== null) await takeDown(seq)
+    } finally {
+      setSwitching(false)
+    }
+  }
+
   /** "Not now" with nothing else being cooked. */
   const refuse = async (seq: number) => {
     if (await takeDown(seq)) setSession({ ...getSession(), seq, asked: undefined })
   }
 
-  return { change, showAgain, done, refuse, error }
+  return { change, showAgain, done, abandon, refuse, error }
 }

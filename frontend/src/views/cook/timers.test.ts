@@ -94,6 +94,25 @@ describe('stored timers', () => {
     expect(twice).toEqual(once)
   })
 
+  it('starts again once it has rung, in place of the ended one', () => {
+    const later = now + 601_000
+    const again = startTimer(stored(), { recipeId: 7, title: 'Tacos', step: 2, seconds: 600 }, later)
+    expect(again[7].map((t) => t.endsAt)).toEqual([later + 600_000])
+    expect(again[9]).toHaveLength(1)
+  })
+
+  it('drops a timer with an impossible end or length', () => {
+    const good = stored()[7][0]
+    const bad = [
+      { ...good, endsAt: now + 25 * 3_600_000 },
+      { ...good, seconds: 0 },
+      { ...good, seconds: -60 },
+      { ...good, seconds: null },
+      { ...good, title: {} },
+    ]
+    expect(parseTimers(JSON.stringify({ 7: [...bad, good] }), now)).toEqual({ 7: [good] })
+  })
+
   it('stops one timer and leaves the other recipe alone', () => {
     const all = stored()
     const left = stopTimer(all, all[7][0])

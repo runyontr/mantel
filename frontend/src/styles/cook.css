@@ -312,7 +312,11 @@
   font-size: 34px;
 }
 
-/* ---- over any page. Below the screensaver (200) and the voice panel (300) ---- */
+/* ---- over any page ----
+   WallNow portals these to body. The screensaver (200) and the voice panel (300) are inside
+   .shell, whose fixed position makes it a stacking context of its own, so their z-index only
+   counts in there: the banner and pill paint above both. The on-screen keyboard (180) is on
+   body too, and does cover them. */
 
 .cookbanner,
 .cookpill {
@@ -363,7 +367,7 @@
   font-weight: 700;
 }
 
-/* The one thing allowed over the screensaver: food burns whether or not the wall is asleep. */
+/* Above the keyboard too: food burns whatever the wall is doing. */
 .cookalarm {
   position: fixed;
   z-index: 210;
