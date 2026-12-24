@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isWall } from '../device'
 import { api } from './client'
 import { useEntityMutation } from './hooks'
@@ -110,6 +110,16 @@ export interface SetDinnerInput {
 // A link is read in the background, so look again soon while one is loading.
 const FETCHING_POLL_MS = 1500
 const IDLE_POLL_MS = 60_000
+// No page takes this long to read, so a recipe still loading by then is stuck.
+const FETCHING_LIMIT_MS = 2 * 60_000
+
+export function pollMs(recipes: Pick<Recipe, 'status' | 'updated_at'>[], now = Date.now()): number {
+  // updated_at moves when a link is retried, so a retry is watched closely again.
+  const loading = recipes.some(
+    (r) => r.status === 'fetching' && now - Date.parse(r.updated_at) < FETCHING_LIMIT_MS,
+  )
+  return loading ? FETCHING_POLL_MS : IDLE_POLL_MS
+}
 
 /** Newest first, without ingredients and steps. */
 export function useRecipes(filter: { q?: string; status?: RecipeStatus } = {}) {
@@ -123,8 +133,7 @@ export function useRecipes(filter: { q?: string; status?: RecipeStatus } = {}) {
       if (status) params.set('status', status)
       return api.get<RecipeSummary[]>(`/recipes?${params}`)
     },
-    refetchInterval: (query) =>
-      query.state.data?.some((r) => r.status === 'fetching') ? FETCHING_POLL_MS : IDLE_POLL_MS,
+    refetchInterval: (query) => pollMs(query.state.data ?? []),
   })
 }
 
@@ -135,22 +144,36 @@ export function useRecipe(id: number | null) {
     queryKey: ['recipes', 'one', id],
     queryFn: () => api.get<Recipe>(`/recipes/${id}`),
     enabled: id !== null,
-    refetchInterval: (query) =>
-      query.state.data?.status === 'fetching' ? FETCHING_POLL_MS : IDLE_POLL_MS,
+    refetchInterval: (query) => pollMs(query.state.data ? [query.state.data] : []),
   })
 }
 
-export const useSaveRecipe = () =>
-  useEntityMutation(
-    (input: SaveRecipeInput) => api.post<Recipe>('/recipes', input),
-    ['recipes', 'wallNow'],
-  )
+/** Puts an answer where `useRecipe` reads it, so the page that opens next starts from it
+ *  and not from an older copy, such as the failure this save just retried. */
+function useKeepRecipe() {
+  const qc = useQueryClient()
+  return (recipe: Recipe, ...ids: number[]) => {
+    for (const id of [recipe.id, ...ids]) qc.setQueryData(['recipes', 'one', id], recipe)
+    return recipe
+  }
+}
 
-export const useUpdateRecipe = () =>
-  useEntityMutation(
-    ({ id, ...patch }: UpdateRecipeInput) => api.patch<Recipe>(`/recipes/${id}`, patch),
+export function useSaveRecipe() {
+  const keep = useKeepRecipe()
+  return useEntityMutation(
+    async (input: SaveRecipeInput) => keep(await api.post<Recipe>('/recipes', input)),
     ['recipes', 'wallNow'],
   )
+}
+
+export function useUpdateRecipe() {
+  const keep = useKeepRecipe()
+  return useEntityMutation(
+    async ({ id, ...patch }: UpdateRecipeInput) =>
+      keep(await api.patch<Recipe>(`/recipes/${id}`, patch), id),
+    ['recipes', 'wallNow'],
+  )
+}
 
 /** Also takes it off the wall and unlinks dinners, which keep their text. */
 export const useDeleteRecipe = () =>
@@ -166,6 +189,12 @@ export const useAddToGroceries = () =>
       api.post<GroceriesResult>(`/recipes/${id}/groceries`, { items }),
     ['lists'],
   )
+
+/** What is planned for one night, asked now rather than read from a cached list. */
+export async function getDinner(day: string): Promise<PlannedDinner | undefined> {
+  const dinners = await api.get<PlannedDinner[]>(`/dinners?start=${day}&end=${day}`)
+  return dinners.find((d) => d.day === day)
+}
 
 export const useSetDinner = () =>
   useEntityMutation(

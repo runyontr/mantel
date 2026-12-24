@@ -22,12 +22,12 @@ from ..db import SessionLocal
 from ..models import Dinner, Recipe, WallNow
 from ..timeutil import utcnow_naive
 from . import photos, safe_fetch
-from .recipe_parse import ParsedPage, parse_page
+from .recipe_parse import MAX_TEXT_CHARS, ParsedPage, parse_page
 
 log = logging.getLogger(__name__)
 
 FETCHING, READY, NEEDS_PARSING, FAILED = "fetching", "ready", "needs_parsing", "failed"
-# Longer than a fetch can take, so a row still `fetching` after this was orphaned by a restart.
+# Longer than a fetch can take, so a row still `fetching` after this has been given up on.
 STALE_FETCH = timedelta(seconds=60)
 # How long the wall stays on a recipe after it was shown or last touched.
 WALL_AWAKE = timedelta(hours=2)
@@ -179,6 +179,33 @@ def save_typed(
         except IntegrityError:
             db.rollback()  # the link was shared at the same moment: go round and complete it
     raise RuntimeError("could not save the recipe")
+
+
+def save_text(db: Session, *, title: str, text: str) -> Recipe:
+    """Keep text that was shared without a link, for somebody to fill the recipe in from."""
+    text = text.strip() or title.strip()
+    row = Recipe(
+        status=NEEDS_PARSING,
+        title=(" ".join(title.split()) or text.splitlines()[0].strip())[:200],
+        page_text=text[:MAX_TEXT_CHARS],
+        ingredients=[],
+        steps=[],
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def fail_orphaned_fetches(db: Session) -> None:
+    """For startup only. A fetch lives in the process that started it, so after a restart
+    nobody is reading these pages any more, however recently they were shared."""
+    db.execute(
+        update(Recipe)
+        .where(Recipe.status == FETCHING)
+        .values(status=FAILED, error="The app restarted while reading this one. Try again.")
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
 
 
 def claim(db: Session, recipe_id: int, *conditions, touch: bool = True) -> Recipe | None:

@@ -14,7 +14,7 @@ import { useViewportFit } from './hooks/useViewportFit'
 import { applyTheme, isThemeId } from './theme'
 
 /** The four calendar views, each its own destination. A phone shows one entry for
- *  all of them instead — seven items plus a version badge do not fit across 390px,
+ *  all of them instead — nine items plus a version badge do not fit across 390px,
  *  and the last one (Settings) was falling off the end. */
 const CALENDAR_VIEWS = [
   { to: '/calendar/today', label: 'Today' },
@@ -26,6 +26,7 @@ const CALENDAR_VIEWS = [
 const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/lists', label: 'Lists' },
+  { to: '/recipes', label: 'Recipes' },
   { to: '/review', label: 'Review' },
   { to: '/settings', label: 'Settings' },
 ]

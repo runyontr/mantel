@@ -1,0 +1,268 @@
+/* Recipes: the list, one recipe, the form, and the page a phone's share lands on. The page
+   frame is .lists (settings.css), shared with Lists and Review. */
+
+/* --------------------------------- list ----------------------------------- */
+
+.recipes__add {
+  border-bottom: none;
+  padding: 0 0 12px;
+}
+
+.recipes__list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  /* min() so a card never asks for more than a narrow phone has. */
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 10px;
+}
+
+.reciperow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.reciperow:active {
+  background: var(--bg-elev-2);
+}
+
+.reciperow__image {
+  flex: none;
+  width: calc(64px * var(--scale));
+  height: calc(64px * var(--scale));
+  border-radius: 10px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--bg-elev-2);
+  font-size: var(--font-xl);
+}
+
+.reciperow__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reciperow__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reciperow__about,
+.reciperow__status {
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+}
+
+.reciperow__status[data-problem='true'] {
+  color: var(--danger);
+}
+
+/* ------------------------------ one recipe -------------------------------- */
+
+.lists__body.recipe {
+  max-width: 760px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.recipe__image {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  margin-bottom: 14px;
+}
+
+.recipe__title {
+  margin: 0 0 6px;
+  font-size: var(--font-xl);
+  line-height: 1.2;
+}
+
+.recipe__about {
+  margin: 0 0 6px;
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+}
+
+/* The browser's own link blue is unreadable on the dark themes. */
+.recipe__about a {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.recipe__note {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.recipe__note--problem {
+  background: var(--danger-soft);
+}
+
+.recipe__actions,
+.recipe__show,
+.recipe__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.recipe__actions,
+.recipe__show {
+  margin: 12px 0;
+}
+
+.recipe__ask {
+  flex-basis: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+
+.recipe__ask > span {
+  flex: 1 1 200px;
+}
+
+/* The one thing somebody standing in the kitchen with a phone came here to press. */
+.recipe__show--big {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  margin: 18px 0;
+}
+
+.recipe__show--big .btn {
+  padding: 22px;
+  font-size: var(--font-lg);
+}
+
+.recipe__saved {
+  margin: 0 0 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.recipe__heading {
+  margin: 20px 0 8px;
+  font-size: var(--font-lg);
+}
+
+.recipe__section {
+  margin: 14px 0 4px;
+  color: var(--text-dim);
+  font-size: var(--font-md);
+}
+
+.recipe__ingredients,
+.recipe__steps {
+  margin: 0;
+  padding-left: 1.8em;
+}
+
+.recipe__ingredients li {
+  padding: 3px 0;
+}
+
+.recipe__steps li {
+  padding: 6px 0;
+}
+
+.recipe__panel {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+
+.recipe__panel .recipe__heading,
+.recipe__panel p {
+  margin: 0 0 8px;
+}
+
+.recipe__pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recipe__pick label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch);
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.recipe__pick input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+
+/* --------------------------------- form ----------------------------------- */
+
+.recipeform {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* .field grows to fill a row; stacked in a column that would stretch it downwards. */
+.recipeform .field {
+  flex: none;
+}
+
+.recipeform textarea {
+  font-family: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.recipeform__servings input {
+  max-width: 120px;
+}
+
+.recipeform__reference summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* There to be copied from, and the app turns selection off everywhere else. */
+.recipeform__text {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: var(--font-sm);
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
