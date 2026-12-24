@@ -4,7 +4,21 @@ A malformed feed is rejected outright by strict parsers -- Home Assistant's is
 one -- so the format details here are load-bearing, not cosmetic.
 """
 
+from datetime import datetime
+
+import pytest
+
+from app.services import ics
 from app.services.crypto import feed_token
+
+# The fixtures below are dated August 2026, and a feed only carries the last 90 days and the
+# next year (ics.default_window). Pin "now" so they stay inside it whatever today is.
+FEED_NOW = datetime(2026, 8, 1, 12, 0)
+
+
+@pytest.fixture(autouse=True)
+def _feed_clock(monkeypatch):
+    monkeypatch.setattr(ics, "utcnow_naive", lambda: FEED_NOW)
 
 
 def token() -> str:
