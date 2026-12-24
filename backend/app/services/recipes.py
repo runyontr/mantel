@@ -27,10 +27,8 @@ from .recipe_parse import MAX_TEXT_CHARS, ParsedPage, parse_page
 log = logging.getLogger(__name__)
 
 FETCHING, READY, NEEDS_PARSING, FAILED = "fetching", "ready", "needs_parsing", "failed"
-# Longer than a fetch can take, so a row still `fetching` after this was orphaned by a restart.
+# Longer than a fetch can take, so a row still `fetching` after this has been given up on.
 STALE_FETCH = timedelta(seconds=60)
-# At startup, how old a fetch must be to be called off.
-ORPHANED_FETCH = timedelta(minutes=2)
 # How long the wall stays on a recipe after it was shown or last touched.
 WALL_AWAKE = timedelta(hours=2)
 MAX_FETCHES = 4
@@ -199,14 +197,11 @@ def save_text(db: Session, *, title: str, text: str) -> Recipe:
 
 
 def fail_orphaned_fetches(db: Session) -> None:
-    """For startup. A fetch lives in the process that started it, so after a restart nobody
-    is reading these pages any more."""
+    """For startup only. A fetch lives in the process that started it, so after a restart
+    nobody is reading these pages any more, however recently they were shared."""
     db.execute(
         update(Recipe)
-        .where(
-            Recipe.status == FETCHING,
-            Recipe.fetch_started_at < utcnow_naive() - ORPHANED_FETCH,
-        )
+        .where(Recipe.status == FETCHING)
         .values(status=FAILED, error="The app restarted while reading this one. Try again.")
         .execution_options(synchronize_session=False)
     )
