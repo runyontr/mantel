@@ -10,9 +10,13 @@ import './styles/dashboard.css'
 import './styles/screensaver.css'
 import './styles/jarvis.css'
 import './styles/osk.css'
+import './styles/recipes.css'
 import { CalendarPage } from './views/calendar/CalendarPage'
 import { DashboardPage } from './views/dashboard/DashboardPage'
 import { ListsPage } from './views/lists/ListsPage'
+import { RecipePage } from './views/recipes/RecipePage'
+import { RecipesPage } from './views/recipes/RecipesPage'
+import { SharePage } from './views/recipes/SharePage'
 import { ReviewPage } from './views/review/ReviewPage'
 import { SettingsPage } from './views/settings/SettingsPage'
 import { isWall } from './device'
@@ -34,6 +38,10 @@ const router = createBrowserRouter([
       { path: 'calendar/:view', element: <CalendarPage /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'lists', element: <ListsPage /> },
+      { path: 'recipes', element: <RecipesPage /> },
+      // Android's share sheet opens this one; see share_target in manifest.webmanifest.
+      { path: 'recipes/share', element: <SharePage /> },
+      { path: 'recipes/:id', element: <RecipePage /> },
       { path: 'review', element: <ReviewPage /> },
       // The wall never opens Settings (see device.ts); configure from a phone or computer.
       { path: 'settings', element: isWall() ? <Navigate to="/dashboard" replace /> : <SettingsPage /> },

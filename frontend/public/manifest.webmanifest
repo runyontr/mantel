@@ -18,6 +18,11 @@
       "purpose": "maskable"
     }
   ],
+  "share_target": {
+    "action": "/recipes/share",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
   "shortcuts": [
     { "name": "This week", "url": "/calendar/week" },
     { "name": "Dashboard", "url": "/dashboard" }

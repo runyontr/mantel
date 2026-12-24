@@ -531,9 +531,16 @@ button {
     display: inline;
   }
 
-  /* Four items across 390px, so they may be narrow -- but never narrower than a
-     thumb, and never wide enough to push a sibling off the end. */
+  .shell__nav {
+    gap: 2px;
+  }
+
+  /* Six items across 390px. Equal shares would be about 60px each, too tight for
+     "Dashboard" or for "Review" with its badge, so each starts from its own label's
+     width and they split what is left. They may still shrink, so a long one shortens
+     rather than pushing a sibling off the end. */
   .navbtn {
+    flex: 1 1 auto;
     min-width: 0;
     padding-left: 2px;
     padding-right: 2px;

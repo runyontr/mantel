@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isWall } from '../device'
 import { api } from './client'
 import { useEntityMutation } from './hooks'
@@ -140,17 +140,32 @@ export function useRecipe(id: number | null) {
   })
 }
 
-export const useSaveRecipe = () =>
-  useEntityMutation(
-    (input: SaveRecipeInput) => api.post<Recipe>('/recipes', input),
-    ['recipes', 'wallNow'],
-  )
+/** Puts an answer where `useRecipe` reads it, so the page that opens next starts from it
+ *  and not from an older copy, such as the failure this save just retried. */
+function useKeepRecipe() {
+  const qc = useQueryClient()
+  return (recipe: Recipe, ...ids: number[]) => {
+    for (const id of [recipe.id, ...ids]) qc.setQueryData(['recipes', 'one', id], recipe)
+    return recipe
+  }
+}
 
-export const useUpdateRecipe = () =>
-  useEntityMutation(
-    ({ id, ...patch }: UpdateRecipeInput) => api.patch<Recipe>(`/recipes/${id}`, patch),
+export function useSaveRecipe() {
+  const keep = useKeepRecipe()
+  return useEntityMutation(
+    async (input: SaveRecipeInput) => keep(await api.post<Recipe>('/recipes', input)),
     ['recipes', 'wallNow'],
   )
+}
+
+export function useUpdateRecipe() {
+  const keep = useKeepRecipe()
+  return useEntityMutation(
+    async ({ id, ...patch }: UpdateRecipeInput) =>
+      keep(await api.patch<Recipe>(`/recipes/${id}`, patch), id),
+    ['recipes', 'wallNow'],
+  )
+}
 
 /** Also takes it off the wall and unlinks dinners, which keep their text. */
 export const useDeleteRecipe = () =>
@@ -166,6 +181,12 @@ export const useAddToGroceries = () =>
       api.post<GroceriesResult>(`/recipes/${id}/groceries`, { items }),
     ['lists'],
   )
+
+/** What is planned for one night, asked now rather than read from a cached list. */
+export async function getDinner(day: string): Promise<PlannedDinner | undefined> {
+  const dinners = await api.get<PlannedDinner[]>(`/dinners?start=${day}&end=${day}`)
+  return dinners.find((d) => d.day === day)
+}
 
 export const useSetDinner = () =>
   useEntityMutation(
