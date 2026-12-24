@@ -34,6 +34,21 @@ from .services import scheduler
 
 settings = get_settings()
 
+def static_file(static_dir: Path, full_path: str) -> Path | None:
+    """The built file `full_path` names, or None. Only ever a regular file inside
+    `static_dir`; anything else falls back to index.html."""
+    if not full_path:
+        return None
+    root = static_dir.resolve()
+    try:
+        candidate = (root / full_path).resolve()
+    except (OSError, ValueError):  # e.g. an embedded NUL byte
+        return None
+    if not candidate.is_relative_to(root) or not candidate.is_file():
+        return None
+    return candidate
+
+
 STATIC_DIR = next(
     (
         p
@@ -111,8 +126,8 @@ if STATIC_DIR:
                 status_code=404,
                 content={"error": {"code": "not_found", "message": "Unknown API route"}},
             )
-        candidate = STATIC_DIR / full_path
-        if full_path and candidate.is_file():
+        candidate = static_file(STATIC_DIR, full_path)
+        if candidate is not None:
             return FileResponse(candidate)
         return FileResponse(
             STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache, must-revalidate"}
