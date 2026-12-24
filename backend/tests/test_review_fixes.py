@@ -50,7 +50,11 @@ def gcal(client, db, fake):
 # --------------------- 1. feed must not export the master --------------------
 
 
-def test_feed_excludes_a_series_google_now_owns(client, db, gcal, fake):
+def test_feed_excludes_a_series_google_now_owns(client, db, gcal, fake, monkeypatch):
+    # Dated August 2026: pin the feed's window (last 90 days, next year) around it.
+    from app.services import ics
+
+    monkeypatch.setattr(ics, "utcnow_naive", lambda: datetime(2026, 8, 1, 12, 0))
     """Once pushed, Google's expanded instances are the record. Exporting the
     master's RRULE as well made every subscriber render the series twice."""
     client.post("/api/events", json={
