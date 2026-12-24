@@ -110,6 +110,16 @@ export interface SetDinnerInput {
 // A link is read in the background, so look again soon while one is loading.
 const FETCHING_POLL_MS = 1500
 const IDLE_POLL_MS = 60_000
+// No page takes this long to read, so a recipe still loading by then is stuck.
+const FETCHING_LIMIT_MS = 2 * 60_000
+
+export function pollMs(recipes: Pick<Recipe, 'status' | 'updated_at'>[], now = Date.now()): number {
+  // updated_at moves when a link is retried, so a retry is watched closely again.
+  const loading = recipes.some(
+    (r) => r.status === 'fetching' && now - Date.parse(r.updated_at) < FETCHING_LIMIT_MS,
+  )
+  return loading ? FETCHING_POLL_MS : IDLE_POLL_MS
+}
 
 /** Newest first, without ingredients and steps. */
 export function useRecipes(filter: { q?: string; status?: RecipeStatus } = {}) {
@@ -123,8 +133,7 @@ export function useRecipes(filter: { q?: string; status?: RecipeStatus } = {}) {
       if (status) params.set('status', status)
       return api.get<RecipeSummary[]>(`/recipes?${params}`)
     },
-    refetchInterval: (query) =>
-      query.state.data?.some((r) => r.status === 'fetching') ? FETCHING_POLL_MS : IDLE_POLL_MS,
+    refetchInterval: (query) => pollMs(query.state.data ?? []),
   })
 }
 
@@ -135,8 +144,7 @@ export function useRecipe(id: number | null) {
     queryKey: ['recipes', 'one', id],
     queryFn: () => api.get<Recipe>(`/recipes/${id}`),
     enabled: id !== null,
-    refetchInterval: (query) =>
-      query.state.data?.status === 'fetching' ? FETCHING_POLL_MS : IDLE_POLL_MS,
+    refetchInterval: (query) => pollMs(query.state.data ? [query.state.data] : []),
   })
 }
 

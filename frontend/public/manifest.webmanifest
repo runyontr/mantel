@@ -20,7 +20,8 @@
   ],
   "share_target": {
     "action": "/recipes/share",
-    "method": "GET",
+    "method": "POST",
+    "enctype": "multipart/form-data",
     "params": { "title": "title", "text": "text", "url": "url" }
   },
   "shortcuts": [

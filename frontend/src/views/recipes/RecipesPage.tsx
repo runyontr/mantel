@@ -74,6 +74,8 @@ export function RecipesPage() {
             onChange={(e) => {
               setLink(e.target.value)
               setNotALink(false)
+              // Only a failure: resetting a save under way would lose its onSuccess.
+              if (saveLink.isError) saveLink.reset()
             }}
           />
           <button type="submit" className="btn btn--primary" disabled={saveLink.isPending}>

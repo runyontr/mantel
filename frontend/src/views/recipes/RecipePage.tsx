@@ -76,7 +76,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   // started typing the recipe in, so don't offer it then.
   const canRetry =
     recipe.source_url !== null &&
-    (recipe.status === 'failed' || slow) &&
+    (recipe.status === 'failed' || recipe.status === 'needs_parsing' || slow) &&
     !recipe.ingredients.length &&
     !recipe.steps.length
 
@@ -240,6 +240,7 @@ function DinnerButton({ recipe }: { recipe: Recipe }) {
     setProblem(null)
     setChecking(true)
     try {
+      // Two people planning tonight in the same second can still overwrite each other: fine at home.
       const planned = await getDinner(day)
       if (asksBeforeReplacing(planned, recipe)) setAsking({ day, text: planned.text })
       else save(day)

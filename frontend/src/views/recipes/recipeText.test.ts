@@ -68,8 +68,17 @@ describe('readDraft', () => {
     expect(problem({ title: ' ' })).toEqual({ problem: 'Give it a name.' })
     expect(problem({ ingredients: '\n' })).toEqual({ problem: 'Add at least one ingredient.' })
     expect(problem({ steps: '' })).toEqual({ problem: 'Add at least one step.' })
-    expect(problem({ servings: '4-6' })).toEqual({ problem: 'Servings should be a whole number, like 4.' })
-    expect(problem({ servings: '0' })).toHaveProperty('problem')
+    expect(problem({ servings: '4-6' })).toEqual({
+      problem: 'Servings should be a whole number from 1 to 1000.',
+    })
+  })
+
+  it('takes the same servings as the server, 1 to 1000', () => {
+    expect(read({ servings: '1' }, recipe).servings).toBe(1)
+    expect(read({ servings: '1000' }, recipe).servings).toBe(1000)
+    for (const servings of ['0', '1001', '10000']) {
+      expect(readDraft({ ...draftOf(recipe), servings })).toHaveProperty('problem')
+    }
   })
 })
 

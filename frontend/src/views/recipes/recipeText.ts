@@ -61,8 +61,8 @@ export function readDraft(
   if (!title) return { problem: 'Give it a name.' }
   if (!ingredients.length) return { problem: 'Add at least one ingredient.' }
   if (!steps.length) return { problem: 'Add at least one step.' }
-  if (servings && !/^[1-9]\d{0,2}$/.test(servings)) {
-    return { problem: 'Servings should be a whole number, like 4.' }
+  if (servings && !/^([1-9]\d{0,2}|1000)$/.test(servings)) {
+    return { problem: 'Servings should be a whole number from 1 to 1000.' }
   }
   return {
     values: {

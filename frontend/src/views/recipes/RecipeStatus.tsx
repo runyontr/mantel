@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ApiError } from '../../api/client'
 import { useShowOnWall, type Recipe, type RecipeSummary } from '../../api/recipes'
 import { isWall } from '../../device'
 import { hostOf } from './sharedUrl'
@@ -38,6 +39,13 @@ export function RecipeStatusNote({ recipe, slow }: { recipe: Recipe; slow: boole
       </p>
     )
   }
+  if (!recipe.source_url) {
+    return (
+      <p className="recipe__note recipe__note--problem" role="alert">
+        There was no link in what you shared. Its text is saved, and you can add the recipe by hand from it.
+      </p>
+    )
+  }
   return (
     <p className="recipe__note recipe__note--problem" role="alert">
       {recipe.status === 'failed'
@@ -45,6 +53,45 @@ export function RecipeStatusNote({ recipe, slow }: { recipe: Recipe; slow: boole
         : `Couldn't read this one. The page from ${from} opened, but we couldn't find a recipe on it.`}{' '}
       The link is saved, and you can add the recipe by hand.
     </p>
+  )
+}
+
+/** 'refused' is a link the server wouldn't open; an Error is what a request ended in. */
+export type Failure = Error | 'refused'
+
+/** Below 500 the server looked at the link and won't have it; anything else may pass. */
+export const isRefusal = (failure: Failure | null): boolean =>
+  failure === 'refused' || (failure instanceof ApiError && failure.status < 500)
+
+/** A shared link that never became a recipe. */
+export function ShareFailure({
+  failure,
+  onRetry,
+  onByHand,
+}: {
+  failure: Failure
+  onRetry: () => void
+  onByHand: () => void
+}) {
+  let why = "this phone can't reach Mantel. Check that Tailscale is on, then try again."
+  if (failure === 'refused') why = 'Mantel only opens ordinary links to public web pages.'
+  else if (failure instanceof ApiError) why = failure.status === 422 ? 'it is too long.' : failure.message
+  return (
+    <>
+      <p className="recipe__note recipe__note--problem" role="alert">
+        That link wasn't saved: {why}
+      </p>
+      <div className="recipe__actions">
+        {!isRefusal(failure) && (
+          <button className="btn btn--primary" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+        <button className="btn" onClick={onByHand}>
+          Add by hand
+        </button>
+      </div>
+    </>
   )
 }
 

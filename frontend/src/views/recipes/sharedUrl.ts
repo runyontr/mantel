@@ -20,7 +20,8 @@ function trimmed(link: string): string {
 
 /**
  * The first web link in what was shared. Android has no field for a link: Chrome and most
- * apps put it in `text`, often after the page's title.
+ * apps put it in `text`, often after the page's title. Keep in step with shared_url in
+ * backend/app/routers/share.py, which does the same for shares that arrive by POST.
  */
 export function sharedUrl({ url, text, title }: Shared): string | null {
   for (const field of [url, text, title]) {

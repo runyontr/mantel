@@ -23,7 +23,10 @@ The installed app is called **Calendar** on the phone.
 3. The recipe is saved straight away. When its name appears, tap **Show on the wall**.
 
 If the page can't be read, Mantel says why and offers a form to type the recipe in. The link
-stays saved.
+stays saved. Shared text with no link in it is kept too, to type the recipe in from.
+
+Android sends the share by POST, so its title and text never appear in an address, in the
+browser's history or in Mantel's access log.
 
 ### If Calendar isn't in the share menu
 
@@ -32,8 +35,8 @@ stays saved.
 - **It was added as a shortcut.** Remove it and install it from Chrome as above.
 - **It was just installed.** Give Android a minute, then open the share menu again.
 
-If sharing opens Mantel but it says the phone can't reach it, switch Tailscale on and tap
-**Try again**.
+If sharing opens a page saying the site can't be reached, nothing was saved. Switch Tailscale on
+and share the recipe again.
 
 ## iPhone: a Shortcut
 

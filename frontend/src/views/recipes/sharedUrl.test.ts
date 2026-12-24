@@ -63,12 +63,14 @@ describe('hostOf', () => {
 })
 
 describe('the manifest', () => {
-  // The page reads the names the manifest declares; if they part, every share arrives empty.
-  it('sends shares to the page that reads them', () => {
+  // The server reads the names the manifest declares; if they part, every share arrives empty.
+  // POST, because a GET would put what people share in addresses and the access log.
+  it('posts shares to the address that reads them', () => {
     const path = fileURLToPath(new URL('../../../public/manifest.webmanifest', import.meta.url))
     expect(JSON.parse(readFileSync(path, 'utf8')).share_target).toEqual({
       action: '/recipes/share',
-      method: 'GET',
+      method: 'POST',
+      enctype: 'multipart/form-data',
       params: { title: 'title', text: 'text', url: 'url' },
     })
   })

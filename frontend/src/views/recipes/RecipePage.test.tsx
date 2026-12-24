@@ -2,9 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../api/client'
 import type { Recipe } from '../../api/recipes'
 import { RecipePage } from './RecipePage'
-import { RecipeStatusNote } from './RecipeStatus'
+import { RecipeStatusNote, ShareFailure, type Failure } from './RecipeStatus'
 import { RecipesPage } from './RecipesPage'
 import { SharePage } from './SharePage'
 
@@ -85,7 +86,17 @@ describe('RecipePage', () => {
   it('says when the page had no recipe on it', () => {
     const html = render('/recipes/7', { ...unread, status: 'needs_parsing', page_text: 'Tacos…' })
     expect(html).toContain("we couldn't find a recipe on it")
+    expect(html).toContain('Try again')
     expect(html).toContain('Add by hand')
+  })
+
+  it('has nothing to try again when text was shared without a link', () => {
+    const html = render('/recipes/7', {
+      ...unread, status: 'needs_parsing', title: 'Pasta', source_url: null, site_name: null, page_text: 'Boil…',
+    })
+    expect(html).toContain('There was no link in what you shared. Its text is saved')
+    expect(html).toContain('Add by hand')
+    expect(html).not.toContain('Try again')
   })
 
   it('says it is getting the recipe', () => {
@@ -113,7 +124,65 @@ describe('RecipesPage', () => {
   })
 })
 
-describe('SharePage', () => {
+describe('ShareFailure', () => {
+  const html = (failure: Failure) =>
+    renderToStaticMarkup(
+      <ShareFailure failure={failure} onRetry={() => {}} onByHand={() => {}} />,
+    ).replaceAll('&#x27;', "'")
+
+  it('offers another try when Mantel could not be reached', () => {
+    const page = html(new TypeError('Failed to fetch'))
+    expect(page).toContain("this phone can't reach Mantel. Check that Tailscale is on")
+    expect(page).toContain('Try again')
+    expect(page).toContain('Add by hand')
+    expect(html(new ApiError('error', 'Bad Gateway', 502))).toContain('Try again')
+  })
+
+  it('offers only the form for a link that will never work', () => {
+    const said = html(new ApiError('bad_request', 'Only http and https links can be opened.', 400))
+    expect(said).toContain("That link wasn't saved: Only http and https links can be opened.")
+    for (const page of [said, html('refused')]) {
+      expect(page).not.toContain('Try again')
+      expect(page).toContain('Add by hand')
+    }
+  })
+})
+
+describe('SharePage, sent here by the server', () => {
+  it('shows the saved recipe with the button for the wall', () => {
+    const html = render('/recipes/share?id=7')
+    for (const text of ['Tacos', 'Show on the wall', 'Saved to Recipes']) expect(html).toContain(text)
+  })
+
+  it('says it is getting a recipe that is still being read', () => {
+    const html = render('/recipes/share?id=7', { ...unread, status: 'fetching' })
+    expect(html).toContain('Getting the recipe from example.com…')
+    expect(html).not.toContain('Show on the wall')
+    expect(render('/recipes/share?id=8')).toContain('Getting the recipe…')
+  })
+
+  it('offers another try or the form when the link could not be read', () => {
+    for (const status of ['failed', 'needs_parsing'] as const) {
+      const html = render('/recipes/share?id=7', { ...unread, status, error: null })
+      for (const text of ["Couldn't read this one", 'Try again', 'Add by hand']) expect(html).toContain(text)
+    }
+  })
+
+  it('says a refused link was not saved', () => {
+    const html = render('/recipes/share?error=refused')
+    expect(html).toContain("That link wasn't saved")
+    expect(html).toContain('Add by hand')
+    expect(html).not.toContain('Try again')
+  })
+
+  it('opens the form when nothing usable was shared', () => {
+    const html = render('/recipes/share?error=nolink')
+    expect(html).toContain('There was no link in what you shared.')
+    expect(html).toContain('<form')
+  })
+})
+
+describe('SharePage, with the share in the address', () => {
   it('says what it is getting from the first moment', () => {
     const html = render('/recipes/share?title=Tacos&text=Tacos%20https%3A%2F%2Fwww.example.com%2Ftacos')
     expect(html).toContain('Getting the recipe from example.com…')
