@@ -291,6 +291,38 @@ class Dinner(TimestampMixin, Base):
     text: Mapped[str] = mapped_column(String(200), nullable=False)
 
 
+class Recipe(TimestampMixin, Base):
+    """A recipe saved from a link or typed in. Household-wide and local to Mantel."""
+
+    __tablename__ = "recipes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # fetching -> ready | needs_parsing (page read, no recipe data in it) | failed.
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    source_url: Mapped[str | None] = mapped_column(String(2000))
+    # The link as shared, normalized. Unique, so sharing it twice at once can't make two rows.
+    url_key: Mapped[str | None] = mapped_column(String(2000), unique=True)
+    # What the page says its own address is. Not unique: a second link to the same page is
+    # only recognised after fetching it, and then becomes an alias.
+    canonical_key: Mapped[str | None] = mapped_column(String(2000), index=True)
+    # Set on an alias: a duplicate whose link now stands for the recipe with this id.
+    merged_into_id: Mapped[int | None] = mapped_column(Integer)
+    site_name: Mapped[str | None] = mapped_column(String(200))
+    # A filename from services/photos.py, in the same folder as the screensaver photos.
+    image_file: Mapped[str | None] = mapped_column(String(255))
+    yield_text: Mapped[str | None] = mapped_column(String(200))
+    error: Mapped[str | None] = mapped_column(String(300))
+    servings: Mapped[int | None] = mapped_column(Integer)
+    total_minutes: Mapped[int | None] = mapped_column(Integer)
+    ingredients: Mapped[list] = mapped_column(JSON, default=list)  # list[str]
+    steps: Mapped[list] = mapped_column(JSON, default=list)  # [{"section": str|None, "text": str}]
+    # Only while needs_parsing: what the page said, to fill the recipe in from.
+    page_text: Mapped[str | None] = mapped_column(Text)
+    # Naive UTC. Also identifies the fetch attempt; see services/recipes.py.
+    fetch_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ReviewItem(TimestampMixin, Base):
     """Something an automation found (an emailed newsletter, a flyer) but was not sure
     enough to put on a calendar by itself. It waits on the wall until a person adds it

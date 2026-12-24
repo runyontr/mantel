@@ -8,7 +8,8 @@ Every fetch either returns fresh data, returns the last good response with a
 Note what this deliberately does *not* do: fetch a URL supplied by a user. Every
 URL is built here from validated coordinates. Handing a server-side fetcher an
 arbitrary URL is how MagicMirror shipped a critical SSRF in 2026, and it is the
-reason ICS subscription import is not in this release.
+reason ICS subscription import is not in this release. The one feature that must
+open a user's link (saving a recipe) goes through `safe_fetch`, never this module.
 """
 
 import logging

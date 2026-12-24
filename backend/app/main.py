@@ -21,6 +21,7 @@ from .routers import (
     lists,
     meta,
     photos,
+    recipes,
     review,
     sync,
     users,
@@ -95,6 +96,7 @@ app.include_router(photos.router, prefix="/api")
 app.include_router(weather.router, prefix="/api")
 app.include_router(lists.router, prefix="/api")
 app.include_router(dinners.router, prefix="/api")
+app.include_router(recipes.router, prefix="/api")
 app.include_router(review.router, prefix="/api")
 app.include_router(feeds.router, prefix="/api")
 
