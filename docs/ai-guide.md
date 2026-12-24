@@ -214,6 +214,11 @@ One free-text dinner per local date, shown on the dashboard's Today widget for t
 tomorrow. `PUT` replaces whatever was there; `DELETE /api/dinners/{date}` clears it.
 `GET /api/dinners?start=&end=` (inclusive, at most 62 days) returns only planned nights.
 
+To link the night to a saved recipe, add its id: `{ "text": "Tacos", "recipe_id": 7 }` (`404` if
+there is no such recipe). If you leave `recipe_id` out, an existing link stays only when the text
+is unchanged, because new text is a new dinner. `"recipe_id": null` removes the link. Deleting the
+recipe removes the link and keeps the text.
+
 ### 9. Hand something to a person instead of guessing
 
 ```http
@@ -275,7 +280,7 @@ the typing completes that recipe (`200`).
 GET    /api/recipes?q=taco&status=ready     # newest first, without ingredients and steps
 GET    /api/recipes/7
 PATCH  /api/recipes/7                       # title, ingredients, steps, servings, yield_text, total_minutes
-DELETE /api/recipes/7                       # also removes its picture
+DELETE /api/recipes/7                       # also removes its picture, and takes it off the wall
 ```
 
 - `ingredients` and `steps` are replaced whole, so send the full list.
@@ -289,6 +294,53 @@ DELETE /api/recipes/7                       # also removes its picture
   still works, but answers with the kept recipe, whose `id` differs from the one you asked for.
 - `image_url` is ready to load, or `null` if there is no picture. It can appear a few seconds
   after the recipe is `ready`.
+
+To put the ingredients on the grocery list:
+
+```http
+POST /api/recipes/7/groceries
+{ "items": ["400 g pasta", "2 jars sauce"] }
+```
+
+Leave the body out to add every ingredient. It uses the list named Groceries (any capitals) and
+makes one if there is none. Lines already on it and not checked off are skipped. The answer is
+`{"list_id": 1, "list_name": "Groceries", "added": 2, "skipped": 0}`, or `400` if there is nothing
+to add.
+
+### 11. Show a recipe on the wall
+
+```http
+PUT /api/wall/now
+{ "recipe_id": 7 }
+```
+
+This replaces whatever recipe is there and starts at the ingredients page. To save a recipe and
+show it in one call, add `"show_now": true` to `POST /api/recipes`; it shows at once, before a
+link has been read.
+
+`GET /api/wall/now` says what is showing:
+
+```json
+{ "seq": 12, "recipe_id": 7, "recipe_updated_at": "2026-12-24T17:00:00Z", "title": "Tacos",
+  "step": 2, "step_count": 5, "scale": 1.0,
+  "keep_awake": true, "awake_until": "2026-12-24T19:10:00Z" }
+```
+
+`step` 0 is the ingredients page. `recipe_id` is `null` when nothing is showing, which is also what
+you get once `awake_until` has passed.
+
+```http
+PATCH  /api/wall/now          # { "seq": 12, "step_delta": 1 }
+DELETE /api/wall/now?seq=12   # take it off the wall; deletes nothing
+```
+
+- `seq` goes up each time a recipe is shown. Send the one you last read, so you can't move or close
+  a recipe somebody else has put up since: `PATCH` then answers `409`, and `DELETE` does nothing
+  (`204` either way).
+- `PATCH` takes `step` (go to) or `step_delta` (move by), `scale` (2 doubles the amounts) and
+  `keep_awake_minutes` (at most 720). Steps stop at the first and last.
+- The wall stays awake for 2 hours after a recipe is shown or last changed. For a longer timer,
+  send `keep_awake_minutes`.
 
 ## Things that will trip you up
 
@@ -336,7 +388,8 @@ DELETE /api/recipes/7                       # also removes its picture
 | Weather   | `GET /api/weather`, `GET /api/weather/search?q=`                              |
 | Lists     | `GET/POST /api/lists`, `GET/PATCH/DELETE /api/lists/{id}`, `POST /api/lists/{id}/items`, `PATCH/DELETE /api/lists/{id}/items/{item_id}`, `POST /api/lists/{id}/clear-checked` |
 | Dinners   | `GET /api/dinners?start=&end=`, `PUT/DELETE /api/dinners/{YYYY-MM-DD}`         |
-| Recipes   | `GET /api/recipes?q=&status=`, `POST /api/recipes`, `GET/PATCH/DELETE /api/recipes/{id}`, `GET /api/recipes/{id}/image` |
+| Recipes   | `GET /api/recipes?q=&status=`, `POST /api/recipes`, `GET/PATCH/DELETE /api/recipes/{id}`, `GET /api/recipes/{id}/image`, `POST /api/recipes/{id}/groceries` |
+| Wall      | `GET/PUT/PATCH /api/wall/now`, `DELETE /api/wall/now?seq=`                    |
 | Review    | `GET/POST /api/review`, `POST /api/review/{id}/added`, `POST /api/review/{id}/skip` |
 | Feeds     | `GET /api/feeds/token`, `GET /api/feeds/all.ics?token=`, `GET /api/feeds/{calendar_id}.ics?token=` |
 | Sync      | `GET /api/sync/status`, `POST /api/sync/run`, `POST /api/sync/calendars`      |

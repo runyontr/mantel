@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import AppSetting, Calendar
+from .models import AppSetting, Calendar, WallNow
 from .services.google_config import seed_from_env
 
 # Colour themes the frontend ships (frontend/src/styles/themes.ts). Validated here so a
@@ -70,6 +70,10 @@ def ensure_defaults(db: Session) -> None:
     ).first()
     if not has_local:
         db.add(Calendar(name="Family", linked_account_id=None, sync_enabled=False))
+
+    # Everything else only updates this row, so it has to be there from the start.
+    if db.get(WallNow, 1) is None:
+        db.add(WallNow(id=1))
 
     db.commit()
 

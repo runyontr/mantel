@@ -92,6 +92,27 @@ def _load(db: Session, list_id: int) -> ShoppingList:
     return row
 
 
+def append_item(
+    db: Session, list_id: int, text: str, assigned_user_id: int | None = None
+) -> ListItem:
+    """Put an item at the end of a list. The caller commits.
+
+    Flushed here because sessions don't autoflush: without it, adding several in a row
+    would give them all the same position."""
+    highest = db.scalar(
+        select(func.max(ListItem.sort_order)).where(ListItem.list_id == list_id)
+    )
+    item = ListItem(
+        list_id=list_id,
+        text=text,
+        assigned_user_id=assigned_user_id,
+        sort_order=0 if highest is None else highest + 1,
+    )
+    db.add(item)
+    db.flush()
+    return item
+
+
 @router.get(
     "",
     response_model=list[ListOut],
@@ -156,13 +177,7 @@ def add_item(list_id: int, payload: ItemCreate, db: Session = Depends(get_db)) -
     if payload.assigned_user_id is not None and db.get(User, payload.assigned_user_id) is None:
         raise HTTPException(404, "User not found")
 
-    highest = db.scalar(
-        select(func.max(ListItem.sort_order)).where(ListItem.list_id == list_id)
-    )
-    item = ListItem(
-        list_id=list_id, **payload.model_dump(), sort_order=0 if highest is None else highest + 1
-    )
-    db.add(item)
+    item = append_item(db, list_id, payload.text, payload.assigned_user_id)
     db.commit()
     db.refresh(item)
     return _item_out(item)

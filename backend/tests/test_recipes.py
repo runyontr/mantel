@@ -1,11 +1,8 @@
-"""Saving recipes through the API. The web is an httpx.MockTransport serving the pages in
-fixtures/recipes, so fetching, parsing and saving all run for real."""
+"""Saving recipes through the API, with links answered by the fake web in fake_web.py."""
 
 import io
-import socket
 import threading
 from datetime import timedelta
-from pathlib import Path
 
 import httpx
 import pytest
@@ -18,7 +15,7 @@ from app.services import recipes as recipe_service
 from app.services.recipes import normalize_url
 from app.timeutil import utcnow_naive
 
-FIXTURES = Path(__file__).parent / "fixtures" / "recipes"
+pytestmark = pytest.mark.usefixtures("web")
 real_ingest = recipe_service.ingest
 
 TYPED = {
@@ -33,43 +30,6 @@ def jpeg() -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (40, 30), (200, 80, 20)).save(buf, format="PNG")
     return buf.getvalue()
-
-
-class Web:
-    """Paths to fixture names, statuses or callables. `calls` lists the pages asked for."""
-
-    def __init__(self):
-        self.pages = {}
-        self.calls = []
-
-    def handle(self, request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        self.calls.append(path)
-        page = self.pages.get(path, 404)
-        if callable(page):
-            page = page()
-        if isinstance(page, int):
-            return httpx.Response(page)
-        if isinstance(page, bytes):
-            return httpx.Response(200, content=page, headers={"content-type": "image/png"})
-        return httpx.Response(200, html=(FIXTURES / f"{page}.html").read_text("utf-8"))
-
-    @property
-    def transport(self):
-        return httpx.MockTransport(self.handle)
-
-
-@pytest.fixture(autouse=True)
-def web(monkeypatch):
-    web = Web()
-
-    def getaddrinfo(host, port, *args, **kwargs):
-        address = "192.168.1.1" if host.endswith(".lan") else "93.184.215.14"
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))]
-
-    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
-    monkeypatch.setattr(recipe_service, "ingest", lambda rid: real_ingest(rid, web.transport))
-    return web
 
 
 @pytest.fixture(autouse=True)

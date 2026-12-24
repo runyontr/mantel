@@ -4,15 +4,16 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Recipe
+from ..models import ListItem, Recipe, ShoppingList
 from ..services import photos as photo_service
 from ..services import recipes as recipe_service
 from ..services.safe_fetch import FetchRefused
 from ..timeutil import as_utc
+from .lists import append_item
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -44,6 +45,22 @@ class RecipeIn(BaseModel):
     source_url: str | None = Field(
         default=None, max_length=2000, description="Where a typed recipe came from. Not opened."
     )
+    show_now: bool = Field(
+        default=False, description="Also show it on the wall, without waiting for the page."
+    )
+
+
+class GroceriesIn(BaseModel):
+    items: list[Line] | None = Field(
+        default=None, max_length=300, description="The lines to add. Default: every ingredient."
+    )
+
+
+class GroceriesOut(BaseModel):
+    list_id: int
+    list_name: str
+    added: int
+    skipped: int = Field(description="Lines that were already on the list, not yet bought.")
 
 
 class RecipePatch(BaseModel):
@@ -136,7 +153,8 @@ def _steps(items: list[Step] | None) -> list[dict]:
         "text, and a `PATCH` with ingredients and steps completes it. `failed` says why in "
         "`error`.\n\n"
         "Returns `201` for a new recipe and `200` with the existing one if the link was already "
-        "saved. Posting a link that didn't work again retries it."
+        "saved. Posting a link that didn't work again retries it.\n\n"
+        "`show_now` also puts the recipe on the wall, whether it is new or already saved."
     ),
     responses={200: {"model": RecipeOut, "description": "The link was already saved."}},
 )
@@ -172,7 +190,11 @@ def add_recipe(
         raise HTTPException(400, str(exc)) from exc
     if not created:
         response.status_code = 200
-    return _out(row)
+    out = _out(row)
+    if payload.show_now:
+        # The page is fetched after the response, so the wall never waits for the site.
+        recipe_service.show_on_wall(db, out.id)
+    return out
 
 
 @router.get(
@@ -252,11 +274,70 @@ def edit_recipe(recipe_id: int, payload: RecipePatch, db: Session = Depends(get_
     "/{recipe_id}",
     status_code=204,
     summary="Delete a recipe",
-    description="Removes the recipe, its picture, and every link that was saved as the same one.",
+    description="Removes the recipe, its picture, and every link that was saved as the same one. "
+    "It also comes off the wall. A dinner planned from it keeps its text.",
 )
 def delete_recipe(recipe_id: int, db: Session = Depends(get_db)):
     recipe_service.delete(db, _find(db, recipe_id))
     return Response(status_code=204)
+
+
+@router.post(
+    "/{recipe_id}/groceries",
+    response_model=GroceriesOut,
+    summary="Add a recipe's ingredients to the grocery list",
+    description="Uses the list named Groceries, and makes one if there is none. Lines keep "
+    "their order. One that is already on the list and not checked off is skipped. Send `items` "
+    "to add only some lines, or changed amounts.",
+)
+def add_groceries(
+    recipe_id: int, payload: GroceriesIn | None = None, db: Session = Depends(get_db)
+):
+    # Holds the write lock from here to the commit, so a double tap can't add everything
+    # twice or make two lists.
+    recipe = recipe_service.claim(db, _find(db, recipe_id).id, touch=False)
+    if recipe is None:
+        raise HTTPException(404, "Recipe not found")
+    chosen = payload.items if payload else None
+    lines = _lines(recipe.ingredients if chosen is None else chosen)
+    if not lines:
+        db.rollback()
+        raise HTTPException(400, "There are no ingredients to add.")
+
+    groceries = db.scalar(
+        select(ShoppingList)
+        .where(func.lower(func.trim(ShoppingList.name)) == "groceries")
+        .order_by(ShoppingList.sort_order, ShoppingList.id)
+        .limit(1)
+    )
+    if groceries is None:
+        highest = db.scalar(select(func.max(ShoppingList.sort_order)))
+        groceries = ShoppingList(
+            name="Groceries", icon="🛒", sort_order=0 if highest is None else highest + 1
+        )
+        db.add(groceries)
+        db.flush()
+    waiting = db.scalars(
+        select(ListItem.text).where(
+            ListItem.list_id == groceries.id, ListItem.checked.is_(False)
+        )
+    )
+    on_list = {text.strip().casefold() for text in waiting}
+    added = 0
+    for line in lines:
+        text = line[:500]  # the longest a list item can be
+        if text.casefold() in on_list:
+            continue
+        append_item(db, groceries.id, text)
+        on_list.add(text.casefold())
+        added += 1
+    db.commit()
+    return GroceriesOut(
+        list_id=groceries.id,
+        list_name=groceries.name,
+        added=added,
+        skipped=len(lines) - added,
+    )
 
 
 @router.get(

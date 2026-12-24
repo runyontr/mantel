@@ -5,15 +5,15 @@ def test_starts_empty(client):
 def test_set_read_replace_clear(client):
     r = client.put("/api/dinners/2026-12-02", json={"text": "  Tacos "})
     assert r.status_code == 200
-    assert r.json() == {"day": "2026-12-02", "text": "Tacos"}
+    assert r.json() == {"day": "2026-12-02", "text": "Tacos", "recipe_id": None}
 
     client.put("/api/dinners/2026-12-04", json={"text": "Going out"})
     client.put("/api/dinners/2026-12-02", json={"text": "Pizza"})  # replaces, no duplicate
 
     rows = client.get("/api/dinners?start=2026-12-01&end=2026-12-07").json()
     assert rows == [
-        {"day": "2026-12-02", "text": "Pizza"},
-        {"day": "2026-12-04", "text": "Going out"},
+        {"day": "2026-12-02", "text": "Pizza", "recipe_id": None},
+        {"day": "2026-12-04", "text": "Going out", "recipe_id": None},
     ]
 
     assert client.delete("/api/dinners/2026-12-02").status_code == 204

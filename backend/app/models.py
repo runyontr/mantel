@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -289,6 +290,9 @@ class Dinner(TimestampMixin, Base):
     # A plain local date (the home timezone's), like an all-day event's: no conversion.
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     text: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Not a ForeignKey: schema_sync can't add one to a table that already exists. Whatever
+    # deletes or merges a recipe clears or repoints this itself; see services/recipes.py.
+    recipe_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class Recipe(TimestampMixin, Base):
@@ -321,6 +325,22 @@ class Recipe(TimestampMixin, Base):
     page_text: Mapped[str | None] = mapped_column(Text)
     # Naive UTC. Also identifies the fetch attempt; see services/recipes.py.
     fetch_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WallNow(Base):
+    """The recipe the kitchen wall is showing. Always exactly one row, id 1, made at startup."""
+
+    __tablename__ = "wall_now"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    recipe_id: Mapped[int | None] = mapped_column(Integer)
+    # Goes up each time something is shown, so showing the same recipe again is noticed and a
+    # request about an earlier one can be told apart.
+    seq: Mapped[int] = mapped_column(Integer, default=0)
+    step: Mapped[int] = mapped_column(Integer, default=0)  # 0 = the ingredients page
+    scale: Mapped[float] = mapped_column(Float, default=1.0)
+    # Naive UTC. Once past, the wall counts as empty, whatever recipe_id says.
+    awake_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ReviewItem(TimestampMixin, Base):

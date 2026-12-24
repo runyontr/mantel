@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from .routers import (
     review,
     sync,
     users,
+    wall,
     weather,
 )
 from .routers import (
@@ -43,6 +45,19 @@ STATIC_DIR = next(
     ),
     None,
 )
+
+
+def _worth_logging(record: logging.LogRecord) -> bool:
+    """The wall asks what it is showing every second, which would bury the access log."""
+    # uvicorn's arguments: client address, method, path with query, HTTP version, status.
+    args = record.args
+    if not isinstance(args, tuple) or len(args) < 3:
+        return True
+    return str(args[2]).partition("?")[0] != "/api/wall/now"
+
+
+# uvicorn sets its logging up before it imports this module, so this is not overwritten.
+logging.getLogger("uvicorn.access").addFilter(_worth_logging)
 
 
 @asynccontextmanager
@@ -97,6 +112,7 @@ app.include_router(weather.router, prefix="/api")
 app.include_router(lists.router, prefix="/api")
 app.include_router(dinners.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
+app.include_router(wall.router, prefix="/api")
 app.include_router(review.router, prefix="/api")
 app.include_router(feeds.router, prefix="/api")
 

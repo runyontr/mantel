@@ -1,4 +1,5 @@
 import os
+import socket
 import tempfile
 from pathlib import Path
 
@@ -32,6 +33,25 @@ def client():
 def db():
     with SessionLocal() as session:
         yield session
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """A fake web for recipe links: every host resolves to a public address except *.lan."""
+    from fake_web import Web
+
+    from app.services import recipes as recipe_service
+
+    web = Web()
+    real_ingest = recipe_service.ingest
+
+    def getaddrinfo(host, port, *args, **kwargs):
+        address = "192.168.1.1" if host.endswith(".lan") else "93.184.215.14"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(recipe_service, "ingest", lambda rid: real_ingest(rid, web.transport))
+    return web
 
 
 @pytest.fixture

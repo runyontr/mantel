@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
-from ..models import Recipe
+from ..models import Dinner, Recipe, WallNow
 from ..timeutil import utcnow_naive
 from . import photos, safe_fetch
 from .recipe_parse import ParsedPage, parse_page
@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 FETCHING, READY, NEEDS_PARSING, FAILED = "fetching", "ready", "needs_parsing", "failed"
 # Longer than a fetch can take, so a row still `fetching` after this was orphaned by a restart.
 STALE_FETCH = timedelta(seconds=60)
+# How long the wall stays on a recipe after it was shown or last touched.
+WALL_AWAKE = timedelta(hours=2)
 
 _TRACKING = re.compile(r"^(utm_.*|fbclid|gclid)$", re.I)
 _HOST_PREFIX = re.compile(r"^(?:(?:www|m|amp)\.)+")
@@ -176,14 +178,15 @@ def save_typed(
     raise RuntimeError("could not save the recipe")
 
 
-def claim(db: Session, recipe_id: int, *conditions) -> Recipe | None:
+def claim(db: Session, recipe_id: int, *conditions, touch: bool = True) -> Recipe | None:
     """Lock a recipe for writing if it still meets the conditions, and read it fresh.
-    The caller commits. None means it changed or was deleted, and nothing is held."""
+    The caller commits. None means it changed or was deleted, and nothing is held.
+    `touch=False` is for work that needs the lock but isn't an edit of the recipe."""
     db.rollback()
     claimed = db.execute(
         update(Recipe)
         .where(Recipe.id == recipe_id, Recipe.merged_into_id.is_(None), *conditions)
-        .values(updated_at=utcnow_naive())
+        .values(updated_at=utcnow_naive() if touch else Recipe.updated_at)
         .execution_options(synchronize_session=False)
     ).rowcount
     if not claimed:
@@ -198,8 +201,46 @@ def mark_ready(row: Recipe) -> None:
     row.page_text = None  # only kept to help somebody fill the recipe in
 
 
+def show_on_wall(db: Session, recipe_id: int) -> bool:
+    """Put a recipe on the wall, from its first page. False if there is no such recipe."""
+    now = utcnow_naive()
+    # The update comes first because it takes the write lock: the recipe looked up after it
+    # can't be deleted or merged before the commit.
+    db.execute(
+        update(WallNow)
+        .where(WallNow.id == 1)
+        .values(seq=WallNow.seq + 1, step=0, scale=1.0, awake_until=now + WALL_AWAKE)
+        .execution_options(synchronize_session=False)
+    )
+    db.expire_all()
+    recipe = resolve(db, recipe_id)
+    if recipe is None:
+        db.rollback()
+        return False
+    db.execute(
+        update(WallNow)
+        .where(WallNow.id == 1)
+        .values(recipe_id=recipe.id)
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return True
+
+
+def _repoint(db: Session, recipe_id: int, to: int | None) -> None:
+    """Move everything that links to a recipe by id. The caller holds the lock and commits."""
+    for model in (Dinner, WallNow):
+        db.execute(
+            update(model)
+            .where(model.recipe_id == recipe_id)
+            .values(recipe_id=to)
+            .execution_options(synchronize_session=False)
+        )
+
+
 def delete(db: Session, row: Recipe) -> None:
-    """Remove a recipe, the duplicates that point at it, and its image."""
+    """Remove a recipe, the duplicates that point at it, its image, and the links to it.
+    A dinner planned from it keeps its text."""
     recipe_id = row.id
     # Locked first, so an image arriving right now is either seen here or refused there.
     row = claim(db, recipe_id)
@@ -208,6 +249,8 @@ def delete(db: Session, row: Recipe) -> None:
     image = row.image_file
     for alias in db.scalars(select(Recipe).where(Recipe.merged_into_id == recipe_id)):
         db.delete(alias)
+    # Not optional tidying: SQLite gives the next recipe this id.
+    _repoint(db, recipe_id, None)
     db.delete(row)
     db.commit()
     if image:
@@ -323,7 +366,7 @@ def _merge_duplicate(db: Session, row: Recipe) -> Recipe:
     else:
         kept, alias = row, other  # the earlier try never worked out; this one did
 
-    # Anything that links to a recipe by id has to be repointed here, in this transaction.
+    _repoint(db, alias.id, kept.id)
     for earlier in db.scalars(select(Recipe).where(Recipe.merged_into_id == alias.id)):
         earlier.merged_into_id = kept.id
     alias.merged_into_id = kept.id
