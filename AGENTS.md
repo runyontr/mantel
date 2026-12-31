@@ -92,6 +92,34 @@ frontend/src/views/settings/   GoogleTab, ICloudTab, SettingsPage
 If you find yourself editing `sync_engine.py` to special-case a service, the abstraction is
 leaking — push it back behind the interface.
 
+## Frontend
+
+React 19 + TypeScript + Vite, react-query, react-router. `npm run lint` is only `tsc --noEmit`:
+types are checked, style is not — there is no ESLint.
+
+```
+src/main.tsx                          the route table: a new page is registered HERE, not in App.tsx
+src/api/                              client.ts (fetch), hooks.ts (react-query), one module per area, types.ts
+src/views/<area>/                     calendar, cook, dashboard, lists, recipes, review, settings
+src/views/dashboard/widgets.tsx       the dashboard grid — a widget is added here
+src/components/  src/hooks/           shared pieces
+src/device.ts                         wall vs phone; wall-only routes are gated on isWall()
+src/styles/<area>.css                 one stylesheet per area
+```
+
+A feature normally touches all of: `app/routers/<area>.py` (its docstring is the public OpenAPI
+text), a backend test, `docs/ai-guide.md` when the API should be callable from outside,
+`src/api/<area>.ts`, `src/views/<area>/`, `src/styles/<area>.css`, the route in `main.tsx`, and a
+frontend test.
+
+**Frontend tests run in Node, not a browser.** There is no jsdom and no @testing-library, and
+neither is a dependency to add. A component is tested by rendering it once with
+`renderToStaticMarkup` from `react-dom/server` and asserting on the HTML, with
+`vi.stubGlobal('fetch' | 'localStorage' | 'window', …)` for whatever it reads. Static rendering
+never runs `useEffect`, so anything asynchronous is tested through the hook or through the pure
+`.ts` module beside the component (`scale.ts`, `schoolDay.ts`, `recipeText.ts`) — that split is
+why most views have a twin. `src/views/cook/cooking.test.tsx` is the worked example of a page.
+
 ## Running things
 
 **Docker is the deployment.** `./run.sh` builds and starts it; nothing else is supported.
@@ -110,8 +138,23 @@ cd backend && python -m pytest -q && ruff check app tests
 cd frontend && npm run lint && npm test
 ```
 
-CI runs exactly those, on pushes to `main`, `v*` tags, and PRs to `main` — **not** on feature
-branch pushes. Open the PR to get a CI run.
+That is the whole check, and **nothing runs it for you**: the only workflow in the repo,
+`.github/workflows/release.yml`, builds and publishes the image and says so itself ("No CI test
+job"). A merge is only as good as whoever last ran those four commands.
+
+They are cheap enough to run after every edit — ~31s for the 669 backend tests, ~5s for the 418
+frontend ones. To work on one thing instead of the lot:
+
+```bash
+cd backend && python3 -m pytest tests/test_recipes.py -q
+cd frontend && npx vitest run src/views/cook/scale.test.ts
+```
+
+`ruff check app tests` does **not** pass at the branch point: 25 findings were already there in
+Dec 2026 (19 × E501 line-too-long, 6 × UP031). Count them before you start, then keep only *your*
+files clean — `python3 -m ruff check app/routers/recipes.py tests/test_recipes.py`. Do not tidy
+the rest; it buries your diff. `line-length` is 100, and the long OpenAPI docstrings in
+`routers/` are what usually trips it.
 
 ## Conventions worth matching
 
@@ -123,7 +166,15 @@ branch pushes. Open the PR to get a CI run.
 - **Fakes sit at the transport layer**, not at the provider interface — `tests/fake_google.py`
   imitates Google's JSON, `tests/fake_caldav.py` serves real multistatus XML over
   `httpx.MockTransport`. Faking higher up would skip the translation code, which is where the
-  bugs actually are.
+  bugs actually are. `tests/fake_web.py` and the `web` fixture do the same for recipe-link
+  fetches, and keep `services/safe_fetch.py` honest: every host resolves public except `*.lan`.
+- **Patch the clock on the module under test, and pin a date** rather than trusting today.
+  `models.utcnow` and `timeutil.utcnow_naive` are the seams, and `from .timeutil import
+  utcnow_naive` means you patch the importer: `monkeypatch.setattr(ics, "utcnow_naive", ...)`.
+  `tests/conftest.py` gives the run a throwaway SQLite file and sets `SYNC_ENABLED=false` and
+  `UPDATE_CHECK_ENABLED=false`, so nothing loops or reaches the network on its own. Date-sensitive
+  fixtures rot on their own: the `.ics` feed carries the last 90 days and the next year, so eight
+  feed tests went red in November 2026 when their August fixtures fell out of the window (dd78120).
 - **API docstrings are user-facing.** They become the OpenAPI description and are read by people
   and by agents through `/api/docs`.
 - Error messages name the service that caused them. Don't write "Google" where the provider is
