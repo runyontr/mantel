@@ -99,18 +99,18 @@ types are checked, style is not — there is no ESLint.
 
 ```
 src/main.tsx                          the route table: a new page is registered HERE, not in App.tsx
-src/api/                              client.ts (fetch), hooks.ts (react-query), one module per area, types.ts
+src/api/                              client.ts (fetch), hooks.ts (react-query), recipes.ts, providers.ts, types.ts
 src/views/<area>/                     calendar, cook, dashboard, lists, recipes, review, settings
 src/views/dashboard/widgets.tsx       the dashboard grid — a widget is added here
 src/components/  src/hooks/           shared pieces
 src/device.ts                         wall vs phone; wall-only routes are gated on isWall()
-src/styles/<area>.css                 one stylesheet per area
+src/styles/<area>.css                 lists and review have none: their rules are in settings.css and dashboard.css
 ```
 
 A feature normally touches all of: `app/routers/<area>.py` (its docstring is the public OpenAPI
 text), a backend test, `docs/ai-guide.md` when the API should be callable from outside,
-`src/api/<area>.ts`, `src/views/<area>/`, `src/styles/<area>.css`, the route in `main.tsx`, and a
-frontend test.
+a hook in `src/api/`, `src/views/<area>/`, its stylesheet, the route in `main.tsx`, and a frontend
+test.
 
 **Frontend tests run in Node, not a browser.** There is no jsdom and no @testing-library, and
 neither is a dependency to add. A component is tested by rendering it once with
@@ -153,7 +153,8 @@ cd frontend && npx vitest run src/views/cook/scale.test.ts
 `ruff check app tests` does **not** pass at the branch point: 25 findings were already there in
 Dec 2026 (19 × E501 line-too-long, 6 × UP031). Count them before you start, then keep only *your*
 files clean — `python3 -m ruff check app/routers/recipes.py tests/test_recipes.py`. Do not tidy
-the rest; it buries your diff. `line-length` is 100, and the long OpenAPI docstrings in
+the rest; it buries your diff. tbx's own check leaves those two rules out, so it stays green when
+you add one: run the line above yourself. `line-length` is 100, and the long OpenAPI docstrings in
 `routers/` are what usually trips it.
 
 ## Conventions worth matching
